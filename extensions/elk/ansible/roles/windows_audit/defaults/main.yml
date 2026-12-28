@@ -1,0 +1,37 @@
+# Security event log : the main events created by each subcategory
+windows_audit_policy:
+  # logons and kerberos
+  - { subcategory: Credential Validation, audit_type: [success, failure] }              # 4776 (ntlm)
+  - { subcategory: Kerberos Authentication Service, audit_type: [success, failure] }    # 4768, 4771 (asreproast, password spray)
+  - { subcategory: Kerberos Service Ticket Operations, audit_type: [success, failure] } # 4769, 4770 (kerberoasting)
+  - { subcategory: Logon, audit_type: [success, failure] }                              # 4624, 4625, 4648
+  - { subcategory: Special Logon, audit_type: [success] }                               # 4672
+  - { subcategory: Account Lockout, audit_type: [failure] }                             # 4625
+  # accounts and groups
+  - { subcategory: User Account Management, audit_type: [success, failure] }            # 4720 to 4726, 4738, 4740, 4781
+  - { subcategory: Computer Account Management, audit_type: [success, failure] }        # 4741 to 4743 (rbcd, samaccountname)
+  - { subcategory: Security Group Management, audit_type: [success, failure] }          # 4728 to 4737, 4756
+  # active directory, the event is created only if the object has an audit rule (SACL)
+  - { subcategory: Directory Service Access, audit_type: [success, failure] }           # 4662 (dcsync)
+  - { subcategory: Directory Service Changes, audit_type: [success] }                   # 5136, 5137 (acl abuse, shadow credentials)
+  # adcs
+  - { subcategory: Certification Services, audit_type: [success, failure] }             # 4886, 4887 (needs the audit filter of the CA)
+  # execution and persistence
+  - { subcategory: Process Creation, audit_type: [success] }                            # 4688
+  - { subcategory: Other Object Access Events, audit_type: [success, failure] }         # 4698 to 4702 (scheduled tasks)
+  - { subcategory: Security System Extension, audit_type: [success, failure] }          # 4697 (new service), 4611, 4614
+  # tampering
+  - { subcategory: Audit Policy Change, audit_type: [success, failure] }                # 4719
+  - { subcategory: Authentication Policy Change, audit_type: [success, failure] }       # 4706, 4713, 4739
+  - { subcategory: Security State Change, audit_type: [success, failure] }              # 4608, 4616
+
+# Very verbose, to add if needed :
+#  - { subcategory: Detailed File Share, audit_type: [success, failure] }               # 5145 (smb enumeration, remote pipes)
+windows_audit_policy_extra: []
+
+# 4103 : details of the powershell commands
+windows_audit_powershell_module_logging: true
+# 4104 : content of the powershell scripts
+windows_audit_powershell_script_block_logging: true
+# 4105, 4106 : start and stop of each script block, very verbose
+windows_audit_powershell_invocation_logging: false

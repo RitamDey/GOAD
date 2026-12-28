@@ -9,6 +9,8 @@
   hosts: elk_log
   roles:
     - { role: 'logs_windows', tags: 'agent' }
+    # after the agent, to not log its installation with the powershell logs
+    - { role: 'windows_audit', tags: 'agent' }
 
 - name: Show how to access kibana
   hosts: elk_server

@@ -1,0 +1,38 @@
+# Local settings are used, not a GPO : the GPO of the domains are a part of the attack paths of the labs.
+
+- name: Set the advanced audit policy
+  community.windows.win_audit_policy_system:
+    subcategory: "{{ item.subcategory }}"
+    audit_type: "{{ item.audit_type }}"
+  loop: "{{ windows_audit_policy + windows_audit_policy_extra }}"
+
+- name: Set the options of the audit policy and of powershell
+  ansible.windows.win_regedit:
+    path: "{{ item.path }}"
+    name: "{{ item.name }}"
+    data: "{{ item.data }}"
+    type: "{{ item.type | default('dword') }}"
+  loop:
+    # do not let the old audit categories of a GPO replace the subcategories
+    - path: HKLM:\SYSTEM\CurrentControlSet\Control\Lsa
+      name: SCENoApplyLegacyAuditPolicy
+      data: 1
+    # command line in the event 4688
+    - path: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\Audit
+      name: ProcessCreationIncludeCmdLine_Enabled
+      data: 1
+    - path: HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ModuleLogging
+      name: EnableModuleLogging
+      data: "{{ windows_audit_powershell_module_logging | bool | int }}"
+    - path: HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ModuleLogging\ModuleNames
+      name: "*"
+      data: "*"
+      type: string
+    - path: HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging
+      name: EnableScriptBlockLogging
+      data: "{{ windows_audit_powershell_script_block_logging | bool | int }}"
+    - path: HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging
+      name: EnableScriptBlockInvocationLogging
+      data: "{{ windows_audit_powershell_invocation_logging | bool | int }}"
+  loop_control:
+    label: "{{ item.name }}"
