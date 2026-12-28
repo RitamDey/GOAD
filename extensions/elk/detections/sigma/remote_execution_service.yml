@@ -1,0 +1,34 @@
+title: Remote Execution Tool Service Installation
+id: 3f7a1c52-8a2e-4c0f-b7f1-5e1d9b6c4a43
+status: experimental
+description: Installation of a service used by psexec, impacket or similar tools to execute commands on a remote computer.
+references:
+    - https://attack.mitre.org/techniques/T1569/002/
+author: GOAD
+date: 2026-12-28
+tags:
+    - attack.execution
+    - attack.lateral-movement
+    - attack.t1569.002
+    - attack.t1021.002
+logsource:
+    product: windows
+    service: system
+detection:
+    selection:
+        Provider_Name: Service Control Manager
+        EventID: 7045
+    psexec:
+        ServiceName: PSEXESVC
+    # impacket-psexec : random names of 4 letters for the service and 8 letters for the file
+    impacket_psexec:
+        ImagePath|re: '^%systemroot%\\[A-Za-z]{8}\.exe$'
+    # impacket-smbexec
+    impacket_smbexec:
+        ImagePath|contains:
+            - '%COMSPEC% /Q /c echo'
+            - '\__output'
+    condition: selection and (psexec or 1 of impacket_*)
+falsepositives:
+    - Administrators using psexec
+level: high
