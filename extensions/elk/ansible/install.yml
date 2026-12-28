@@ -25,5 +25,5 @@
         msg:
           - "Kibana : {{ elk_kibana_url }}"
           - "User : elastic"
-          - "Password : sudo cat {{ elk_secrets_dir }}/elastic (on the elk vm)"
+          - "Password : {{ elk_elastic_password }}"
       tags: ['elk', 'agent']

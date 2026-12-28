@@ -58,16 +58,13 @@ The windows computers are upgraded without any manual action.
 - Kibana : https://{{ip_range}}.50:5601 (example with the default ip range : https://192.168.56.50:5601)
 - The certificate is self-signed, accept the warning of your browser
 - User : `elastic`
-- Password : generated during the installation, read it on the elk machine :
-```bash
-sudo cat /etc/goad-elk/elastic
-```
+- Password : `SuperSecure67!`
 - To read the events open `Analytics > Discover` and select the `winlogbeat-*` data view
 - On aws and azure the elk machine is only reachable from the lab network, use `ssh_jumpbox_proxy <proxy_port>` in the goad console and set it as socks proxy in your browser
 
-### Choose the password
+### Change the password
 
-- To use your own password add this in the `globalsettings.ini` file, before or after the installation (6 characters minimum) :
+- The default password is public, change it if other people can reach the lab network. Add this on a new line at the end of the `globalsettings.ini` file, before or after the installation (6 characters minimum) :
 ```ini
 elk_elastic_password=MyPassword
 ```
@@ -75,7 +72,8 @@ elk_elastic_password=MyPassword
 ```
 provision_extension elk
 ```
-- If a password does not work anymore launch `provision_extension elk` : all the passwords are set again from the files in `/etc/goad-elk`
+- If the password does not work anymore launch `provision_extension elk` : it is set again
+- The passwords used between the services (kibana, winlogbeat) are random, they are generated on the elk machine in `/etc/goad-elk`
 
 ## Architecture
 

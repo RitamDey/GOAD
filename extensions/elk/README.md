@@ -26,7 +26,7 @@ instance_id> install_extension elk
 
 - kibana : https://{{ip_range}}.50:5601
 - user : elastic
-- password : `sudo cat /etc/goad-elk/elastic` on the elk vm
+- password : `SuperSecure67!`
 
 ## Documentation
 

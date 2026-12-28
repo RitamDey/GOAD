@@ -6,6 +6,9 @@ elk_version: "9.6.0"
 # published by elastic : https://artifacts.elastic.co/downloads/beats/winlogbeat/winlogbeat-<version>-windows-x86_64.zip.sha512
 elk_winlogbeat_sha512: "4be061ddc72232a6669106060f576748441d4da3b6c49ba0ab605e6d02b9af6be34b5e128af7c4fda2a8d45f79de2bd63634f6203e9f9dfcff207e7f444d4c9f"
 
+# Password of the elastic user, used to log in to kibana (6 characters min)
+elk_elastic_password: "SuperSecure67!"
+
 elk_elasticsearch_url: "https://{{ hostvars['elk'].ansible_host }}:9200"
 elk_kibana_url: "https://{{ hostvars['elk'].ansible_host }}:5601"
 

@@ -1,6 +1,3 @@
-# The passwords are generated on the elk vm, set this value to choose the elastic user password (6 characters min)
-elk_elastic_password: ""
-
 # The elk vm only has 4GB of ram for elasticsearch and kibana. Without a limit kibana uses up to 1.9GB and is killed by the
 # system when a lot of events are received.
 elk_elasticsearch_heap: 1g
