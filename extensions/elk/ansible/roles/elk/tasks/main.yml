@@ -22,16 +22,6 @@
     state: present
     update_cache: true
 
-- name: Install logstash
-  apt:
-    name: logstash
-    state: present
-
-- name: Install java
-  apt:
-    name: openjdk-11-jre
-    state: present
-
 - name: Install elasticsearch
   apt:
     name: elasticsearch
@@ -64,11 +54,6 @@
     group: "elasticsearch"
     mode: 0660
 
-- name: enable logstash
-  service:
-    name: logstash
-    enabled: yes
-
 - name: enable elasticsearch
   service:
     name: elasticsearch
@@ -78,11 +63,6 @@
   service:
     name: kibana
     enabled: yes
-
-- name: start logstash
-  service:
-    name: logstash
-    state: started
 
 - name: start elasticsearch
   service:
