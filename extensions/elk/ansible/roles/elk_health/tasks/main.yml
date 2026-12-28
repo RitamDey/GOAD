@@ -1,0 +1,81 @@
+# 1. Installed and configured : on each windows host
+- name: Check the agents
+  ansible.windows.win_powershell:
+    script: "{{ lookup('file', 'check_agent.ps1') }}"
+    parameters:
+      WinlogbeatHome: "{{ winlogbeat_home }}"
+      WinlogbeatVersion: "{{ elk_version }}"
+      SysmonConfigHash: "{{ lookup('file', role_path + '/../logs_windows/files/sysmonconfig-export.xml', rstrip=False) | hash('sha256') | upper }}"
+      EventLogs: "{{ winlogbeat_event_logs | map(attribute='name') | list }}"
+      AuditPolicy: "{{ windows_audit_policy + windows_audit_policy_extra }}"
+  register: elk_health_agent
+
+# 2. Received : an event of each log must be in elasticsearch, a started service is not enough
+- name: Choose a marker for the test events
+  set_fact:
+    elk_health_marker: "GOAD{{ inventory_hostname | regex_replace('[^A-Za-z0-9]', '') }}{{ now(utc=true, fmt='%Y%m%d%H%M%S') }}"
+
+- name: Create the test events
+  ansible.windows.win_powershell:
+    script: "{{ lookup('file', 'smoke_events.ps1') }}"
+    parameters:
+      Marker: "{{ elk_health_marker }}"
+
+- name: Read the elastic password on the elk vm
+  slurp:
+    src: "{{ elk_secrets_dir }}/elastic"
+  register: elk_health_password
+  delegate_to: elk
+  become: yes
+  run_once: true
+  no_log: true
+
+- name: Wait for the test events in elasticsearch
+  uri:
+    url: "{{ elk_elasticsearch_url }}/winlogbeat-{{ elk_version }}/_search"
+    method: POST
+    body_format: json
+    body:
+      size: 0
+      query:
+        bool:
+          filter:
+            - match: { message: "{{ elk_health_marker }}" }
+            - terms: { event.code: "{{ elk_health_events.values() | map('string') | list }}" }
+      aggs:
+        logs:
+          terms: { field: winlog.channel, size: 50 }
+    ca_path: "{{ elk_elasticsearch_ca }}"
+    url_username: elastic
+    url_password: "{{ elk_health_password.content | b64decode | trim }}"
+    force_basic_auth: yes
+    status_code: [200, 404]
+  register: elk_health_search
+  until: elk_health_expected | difference(elk_health_search.json.aggregations.logs.buckets | default([]) | map(attribute='key') | list) | length == 0
+  retries: 18
+  delay: 5
+  failed_when: false
+  delegate_to: elk
+  become: yes
+  no_log: true
+  vars:
+    elk_health_expected: "{{ winlogbeat_event_logs | map(attribute='name') | select('in', elk_health_events) | list }}"
+
+- name: Prepare the report
+  set_fact:
+    elk_health_failures: >-
+      {%- set failures = [] -%}
+      {%- set received = elk_health_search.json.aggregations.logs.buckets | default([]) | map(attribute='key') | list -%}
+      {%- for check in elk_health_agent.output | rejectattr('ok') -%}
+      {%- set _ = failures.append(check.name ~ ' : ' ~ check.detail ~ ' --> ' ~ check.fix) -%}
+      {%- endfor -%}
+      {%- for log in winlogbeat_event_logs if log.name in elk_health_events and log.name not in received -%}
+      {%- set _ = failures.append('no event received from ' ~ log.name ~ ' (event ' ~ elk_health_events[log.name] ~ ') --> fix the other errors first, then check the winlogbeat logs') -%}
+      {%- endfor -%}
+      {{ failures }}
+
+- name: Result of the checks
+  assert:
+    that: elk_health_failures | length == 0
+    success_msg: "{{ elk_health_agent.output | length }} checks passed, events received from all the event logs"
+    fail_msg: "{{ elk_health_failures }}"

@@ -11,6 +11,8 @@
     - { role: 'logs_windows', tags: 'agent' }
     # after the agent, to not log its installation with the powershell logs
     - { role: 'windows_audit', tags: 'agent' }
+    # to launch only the checks : --tags health
+    - { role: 'elk_health', tags: ['agent', 'health'] }
 
 - name: Show how to access kibana
   hosts: elk_server
