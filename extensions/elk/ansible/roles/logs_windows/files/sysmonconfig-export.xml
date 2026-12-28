@@ -4,10 +4,11 @@
   Source project:	https://github.com/SwiftOnSecurity/sysmon-config
   Source license:	Creative Commons Attribution 4.0 | You may privatize, fork, edit, teach, publish, or deploy for commercial use - with attribution in the text.
 
-  Fork version:	<N/A>
-  Fork author:	<N/A>
-  Fork project:	<N/A>
-  Fork license:	<N/A>
+  Fork version:	GOAD 1, based on commit edd7376c2e5d963af853166ea7f00f88349bd459 (2021-09-08)
+  Fork author:	GOAD contributors
+  Fork project:	https://github.com/Orange-Cyberdefense/GOAD (extensions/elk)
+  Fork license:	Creative Commons Attribution 4.0
+  Fork changes:	events 10 (lsass only), 17 and 18 (some pipes) and 25 are enabled, search "GOAD" in this file
 
   REQUIRED: Sysmon version 13 or higher (due to changes in syntax and bug-fixes)
 	https://docs.microsoft.com/en-us/sysinternals/downloads/sysmon
@@ -451,7 +452,16 @@
 		<!--DATA: UtcTime, SourceProcessGuid, SourceProcessId, SourceThreadId, SourceImage, TargetProcessGuid, TargetProcessId, TargetImage, GrantedAccess, CallTrace-->
 	<RuleGroup name="" groupRelation="or">
 		<ProcessAccess onmatch="include">
-			<!--NOTE: Using "include" with no rules means nothing in this section will be logged-->
+			<TargetImage name="GOAD,lsass" condition="end with">\lsass.exe</TargetImage> <!--GOAD: credential dumping-->
+		</ProcessAccess>
+	</RuleGroup>
+	<RuleGroup name="" groupRelation="or">
+		<ProcessAccess onmatch="exclude">
+			<!--GOAD: frequent accesses that can not read the memory of lsass (no PROCESS_VM_READ 0x10)-->
+			<GrantedAccess condition="is">0x1000</GrantedAccess> <!--PROCESS_QUERY_LIMITED_INFORMATION-->
+			<GrantedAccess condition="is">0x1400</GrantedAccess> <!--PROCESS_QUERY_INFORMATION and PROCESS_QUERY_LIMITED_INFORMATION-->
+			<GrantedAccess condition="is">0x100000</GrantedAccess> <!--SYNCHRONIZE-->
+			<GrantedAccess condition="is">0x101000</GrantedAccess> <!--SYNCHRONIZE and PROCESS_QUERY_LIMITED_INFORMATION-->
 		</ProcessAccess>
 	</RuleGroup>
 
@@ -823,7 +833,20 @@
 		<!--DATA: UtcTime, ProcessGuid, ProcessId, PipeName, Image-->
 	<RuleGroup name="" groupRelation="or">
 		<PipeEvent onmatch="include">
-			<!--NOTE: Using incide with no rules means nothing in this section will be logged-->
+			<!--GOAD: remote execution tools-->
+			<PipeName name="GOAD,psexec" condition="begin with">\PSEXESVC</PipeName>
+			<PipeName name="GOAD,psexec" condition="begin with">\RemCom_</PipeName> <!--impacket-psexec-->
+			<PipeName name="GOAD,psexec" condition="begin with">\PAExec</PipeName>
+			<PipeName name="GOAD,psexec" condition="begin with">\csexec</PipeName>
+			<PipeName name="GOAD,psexec" condition="begin with">\winexesvc</PipeName>
+			<!--GOAD: authentication coercion-->
+			<PipeName name="GOAD,coercion" condition="is">\spoolss</PipeName> <!--printerbug-->
+			<PipeName name="GOAD,coercion" condition="is">\efsrpc</PipeName> <!--petitpotam-->
+			<PipeName name="GOAD,coercion" condition="is">\netdfs</PipeName> <!--dfscoerce-->
+			<!--GOAD: default pipes of cobalt strike-->
+			<PipeName name="GOAD,cobaltstrike" condition="begin with">\MSSE-</PipeName>
+			<PipeName name="GOAD,cobaltstrike" condition="begin with">\postex_</PipeName>
+			<PipeName name="GOAD,cobaltstrike" condition="begin with">\msagent_</PipeName>
 		</PipeEvent>
 	</RuleGroup>
 
@@ -1142,13 +1165,12 @@
 		
 		<!--DATA: EventType, RuleName, UtcTime, ProcessGuid, ProcessId, Image, Type -->
 	
-	<!--
+	<!--GOAD: enabled-->
 	<RuleGroup name="" groupRelation="or">
 		<ProcessTampering onmatch="exclude">
 			<Image condition="begin with">C:\Program Files (x86)\Microsoft\Edge\Application\</Image>
 		</ProcessTampering>
 	</RuleGroup>
-	-->
 
 	<!--SYSMON EVENT ID 255 : ERROR-->
 		<!--"This event is generated when an error occurred within Sysmon. They can happen if the system is under heavy load

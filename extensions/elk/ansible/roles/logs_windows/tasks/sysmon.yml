@@ -1,0 +1,81 @@
+- name: Create the sysmon folder
+  ansible.windows.win_file:
+    path: "{{ sysmon_install_path }}"
+    state: directory
+
+- name: Copy the sysmon zip
+  ansible.windows.win_copy:
+    src: Sysmon.zip
+    dest: "{{ sysmon_install_path }}\\Sysmon.zip"
+  when: sysmon_zip_url == ''
+
+- name: Download the sysmon zip
+  ansible.windows.win_get_url:
+    url: "{{ sysmon_zip_url }}"
+    dest: "{{ sysmon_install_path }}\\Sysmon.zip"
+    checksum: "{{ sysmon_zip_sha256 }}"
+    checksum_algorithm: sha256
+  when: sysmon_zip_url != ''
+
+- name: Read the checksum of the sysmon zip
+  ansible.windows.win_stat:
+    path: "{{ sysmon_install_path }}\\Sysmon.zip"
+    get_checksum: yes
+    checksum_algorithm: sha256
+  register: sysmon_zip
+
+- name: Check the checksum of the sysmon zip
+  assert:
+    that: sysmon_zip.stat.checksum == sysmon_zip_sha256
+    fail_msg: "The sha256 of Sysmon.zip is {{ sysmon_zip.stat.checksum }}, {{ sysmon_zip_sha256 }} was expected (sysmon_zip_sha256)"
+
+# one folder by version, to know if the zip is already extracted
+- name: Unzip sysmon
+  community.windows.win_unzip:
+    src: "{{ sysmon_install_path }}\\Sysmon.zip"
+    dest: "{{ sysmon_install_path }}\\{{ sysmon_zip_sha256[:12] }}"
+    creates: "{{ sysmon_install_path }}\\{{ sysmon_zip_sha256[:12] }}\\Sysmon64.exe"
+
+- name: Copy the sysmon configuration
+  ansible.windows.win_copy:
+    src: sysmonconfig-export.xml
+    dest: "{{ sysmon_install_path }}\\sysmonconfig-export.xml"
+
+- name: Read the checksums of the wanted and installed files
+  ansible.windows.win_stat:
+    path: "{{ item }}"
+    get_checksum: yes
+    checksum_algorithm: sha256
+  register: sysmon_files
+  loop:
+    - "{{ sysmon_install_path }}\\{{ sysmon_zip_sha256[:12] }}\\Sysmon64.exe"
+    - "{{ sysmon_install_path }}\\sysmonconfig-export.xml"
+    - C:\Windows\Sysmon64.exe
+
+- name: Read the sysmon service
+  ansible.windows.win_service_info:
+    name: Sysmon64
+  register: sysmon_service
+
+- name: Uninstall the other version of sysmon
+  ansible.windows.win_command: C:\Windows\Sysmon64.exe -accepteula -u force
+  when: sysmon_service.exists and sysmon_other_version
+  vars: &sysmon_vars
+    sysmon_other_version: "{{ sysmon_files.results[2].stat.checksum | default('') != sysmon_files.results[0].stat.checksum }}"
+
+# sysmon validates the configuration with its own schema and fails if something is wrong
+- name: Install sysmon
+  ansible.windows.win_command: >-
+    "{{ sysmon_install_path }}\{{ sysmon_zip_sha256[:12] }}\Sysmon64.exe" -accepteula -i "{{ sysmon_install_path }}\sysmonconfig-export.xml"
+  when: not sysmon_service.exists or sysmon_other_version
+  vars: *sysmon_vars
+  notify: restart-winlogbeat
+
+- name: Read the configuration used by sysmon
+  ansible.windows.win_command: C:\Windows\Sysmon64.exe -accepteula -c
+  register: sysmon_current
+  changed_when: false
+
+- name: Update the configuration of sysmon
+  ansible.windows.win_command: C:\Windows\Sysmon64.exe -accepteula -c "{{ sysmon_install_path }}\sysmonconfig-export.xml"
+  when: sysmon_files.results[1].stat.checksum | upper not in sysmon_current.stdout | upper
