@@ -87,10 +87,10 @@ dc01
 ; install webdav 
 [webdav]
 ; install elk
-; usage : elk.yml
+; usage : elk extension (extensions/elk)
 [elk_server]
 ; add log agent for elk
-; usage : elk.yml
+; usage : elk extension (extensions/elk)
 [elk_log]
 ;activate laps
 ;usage laps.yml

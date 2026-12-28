@@ -126,45 +126,11 @@ ESSOS.LOCAL
 
 ## Blueteam / ELK
 
-- **elk** a kibana is configured on http://192.168.56.50:5601 to follow the lab events
-- infos : log encyclopedia : https://www.ultimatewindowssecurity.com/securitylog/encyclopedia/
-- the elk is not installed by default due to resources reasons. 
-
-- prerequistes: 
-- you need `sshpass` for the elk installation
-```bash
-sudo apt install sshpass
+- The elk is not installed by default due to resources reasons, it is available as an extension :
 ```
-- Chocolatey is needed to use elk. To install it run:
-```bash
-ansible-galaxy collection install chocolatey.chocolatey 
+instance_id> install_extension elk
 ```
-
-- To install and start the elk play the following commands :
-```bash
-./goad.sh -t install -l GOAD -p virtualbox -m local -r elk.yml -e elk
-#or
-./goad.sh -t install -l GOAD -p vmware -m local -r elk.yml -e elk
-```
-
- * -e : to add the elk in vagrantfile for the vagrant up
- * -r : to run only the elk.yml ansible script
-
-If you want to only launch the elk.yml file without providing (vm creation), because your elk vm is already up do :
-```bash
-./goad.sh -t install -l GOAD -p virtualbox -m local -a -r elk.yml -e elk
-#or
-./goad.sh -t install -l GOAD -p vmware -m local -a -r elk.yml -e elk
-```
-
-If you want to do that by hand:
-  1. run: `GOAD_VAGRANT_OPTIONS=elk vagrant up`
-
-  2. launch the elk provisionning with the command :
-  ```
-  cd ansible
-  ansible-playbook -i ../ad/GOAD/data/inventory -i ../ad/GOAD/providers/<your_provider>/inventory elk.yml
-  ```
+- See the [elk extension documentation](../../docs/mkdocs/docs/extensions/elk.md) for the prerequisites and how to access kibana.
 
 ### V2 breaking changes
 - If you previously install the v1 do not try to update as a lot of things have changed. Just drop your old lab and build the new one (you will not regret it)

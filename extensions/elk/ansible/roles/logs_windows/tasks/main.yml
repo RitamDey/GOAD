@@ -1,11 +1,6 @@
 - name: Install winlogbeat
   import_tasks: winlogbeat.yml
 
-- name: Set winlogbeat config file
-  win_copy:
-    src: winlogbeat.yml
-    dest: C:\ProgramData\chocolatey\lib\winlogbeat\tools\
-
 # sysmon install (https://github.com/NVISOsecurity/ansible-sysmon)
 - name: Create directory
   win_file:

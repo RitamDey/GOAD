@@ -20,7 +20,11 @@ instance_id> install_extension elk
 ```
 
 - machine: {{lab_name}}-ELK
-- filebeat agent domain computer machines
+- sysmon and winlogbeat agent on all the windows domain computers
+
+## Access
+
+- kibana : http://{{ip_range}}.50:5601 (no authentication)
 
 
 ## Uninstall

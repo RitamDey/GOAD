@@ -5,9 +5,9 @@
 - Providers : virtualbox/azure/vmware/aws/ludus
 - Add a machine  : elk  (ip_range.50)
 
-- Kibana is configured on http://{{ip_range}}.50:5601 to follow the lab events
+- Install elasticsearch and kibana on the elk machine
+- Install sysmon and winlogbeat on all the windows domain computers, winlogbeat sends the events directly to elasticsearch
 - Infos : log encyclopedia : https://www.ultimatewindowssecurity.com/securitylog/encyclopedia/
-- Install filebeat agent on domain computer machines
 
 ## prerequisites
 
@@ -34,4 +34,12 @@ load <instance_id>
 install_extension elk
 ```
 
+## Access
 
+- Kibana : http://{{ip_range}}.50:5601 (example with the default ip range : http://192.168.56.50:5601)
+- There is no authentication : no username or password is needed
+- To read the events open `Analytics > Discover` and select the `winlogbeat-*` index pattern
+- On aws and azure the elk machine is only reachable from the lab network, use `ssh_jumpbox_proxy <proxy_port>` in the goad console and set it as socks proxy in your browser
+
+!!! warning
+    Elasticsearch (port 9200) and kibana (port 5601) are open without authentication to all the machines of the lab network
