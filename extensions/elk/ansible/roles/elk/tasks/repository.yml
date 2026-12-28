@@ -1,0 +1,42 @@
+- name: Read the version of elasticsearch already installed
+  command:
+    argv: ['dpkg-query', '-W', '-f=${Version}', 'elasticsearch']
+  register: elk_installed
+  changed_when: false
+  failed_when: false
+
+# elasticsearch can not start on the data of a too old version (7.x to 9.x)
+- name: Stop if another major version is installed
+  assert:
+    that: elk_installed.stdout == '' or elk_installed.stdout.split('.')[0] == elk_version.split('.')[0]
+    fail_msg: >-
+      elasticsearch {{ elk_installed.stdout }} is installed and can not be upgraded to {{ elk_version }} by this extension.
+      Destroy the elk vm (the collected logs will be lost), then launch install_extension elk again.
+
+- name: Create the apt keyrings folder
+  file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+- name: Add the elastic repository key
+  get_url:
+    url: https://artifacts.elastic.co/GPG-KEY-elasticsearch
+    dest: /etc/apt/keyrings/elastic.asc
+    checksum: "sha256:{{ elk_apt_key_sha256 }}"
+    mode: "0644"
+
+- name: Add the elastic repository
+  apt_repository:
+    repo: "deb [signed-by=/etc/apt/keyrings/elastic.asc] https://artifacts.elastic.co/packages/{{ elk_version.split('.')[0] }}.x/apt stable main"
+    filename: elastic
+    state: present
+
+- name: Keep elasticsearch and kibana on the chosen version
+  copy:
+    dest: /etc/apt/preferences.d/elastic
+    content: |
+      Package: elasticsearch kibana
+      Pin: version {{ elk_version }}
+      Pin-Priority: 990
+    mode: "0644"

@@ -1,0 +1,18 @@
+# Only used once by "winlogbeat setup", removed after that
+winlogbeat.event_logs:
+  - name: System
+
+output.elasticsearch:
+  hosts: ["{{ elk_elasticsearch_url }}"]
+  username: goad_winlogbeat_setup
+  password: "${ELASTICSEARCH_SETUP_PASSWORD}"
+  ssl.certificate_authorities: ['{{ winlogbeat_install_path }}\elasticsearch-ca.crt']
+
+setup.kibana:
+  host: "{{ elk_kibana_url }}"
+  ssl.certificate_authorities: ['{{ winlogbeat_install_path }}\kibana.crt']
+
+# only one elasticsearch node
+setup.template.settings:
+  index.number_of_shards: 1
+  index.number_of_replicas: 0

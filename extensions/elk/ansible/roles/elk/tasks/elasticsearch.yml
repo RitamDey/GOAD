@@ -1,0 +1,153 @@
+# On a new install the package creates a CA, the certificates and the security settings in elasticsearch.yml
+- name: Install elasticsearch
+  apt:
+    name: "elasticsearch={{ elk_version }}"
+    state: present
+    update_cache: yes
+  notify: restart elasticsearch
+
+- name: Set the elasticsearch heap
+  copy:
+    dest: /etc/elasticsearch/jvm.options.d/goad.options
+    content: |
+      -Xms{{ elk_elasticsearch_heap }}
+      -Xmx{{ elk_elasticsearch_heap }}
+    owner: root
+    group: elasticsearch
+    mode: "0640"
+  notify: restart elasticsearch
+
+- name: Disable machine learning to save memory
+  lineinfile:
+    path: /etc/elasticsearch/elasticsearch.yml
+    regexp: '^xpack\.ml\.enabled:'
+    line: 'xpack.ml.enabled: false'
+  notify: restart elasticsearch
+
+- meta: flush_handlers
+
+- name: Start elasticsearch
+  systemd:
+    name: elasticsearch
+    enabled: yes
+    state: started
+
+# also checks that the certificate is valid for the ip of the vm
+- name: Wait for elasticsearch
+  uri:
+    url: "{{ elk_elasticsearch_url }}"
+    ca_path: "{{ elk_elasticsearch_ca }}"
+    status_code: 401
+  register: elk_wait
+  until: elk_wait.status == 401
+  retries: 60
+  delay: 5
+
+- name: Configure the elasticsearch users and the retention
+  no_log: true
+  module_defaults:
+    uri:
+      ca_path: "{{ elk_elasticsearch_ca }}"
+      url_username: elastic
+      url_password: "{{ elk_secrets.elastic }}"
+      force_basic_auth: yes
+  block:
+    - name: Check the elastic password
+      uri:
+        url: "{{ elk_elasticsearch_url }}/_security/_authenticate"
+        status_code: [200, 401]
+      register: elk_elastic_auth
+      # other errors are returned during the first seconds
+      until: elk_elastic_auth.status in [200, 401]
+      retries: 20
+      delay: 3
+
+    - name: Set the elastic password
+      command:
+        cmd: /usr/share/elasticsearch/bin/elasticsearch-reset-password -u elastic -i --url {{ elk_elasticsearch_url }}
+        stdin: "y\n{{ elk_secrets.elastic }}\n{{ elk_secrets.elastic }}"
+      when: elk_elastic_auth.status == 401
+
+    - name: Wait for the cluster
+      uri:
+        url: "{{ elk_elasticsearch_url }}/_cluster/health?wait_for_status=yellow&timeout=30s"
+      register: elk_health
+      until: elk_health.status == 200
+      retries: 10
+      delay: 5
+
+    - name: Check the kibana_system password
+      uri:
+        url: "{{ elk_elasticsearch_url }}/_security/_authenticate"
+        url_username: kibana_system
+        url_password: "{{ elk_secrets.kibana_system }}"
+        status_code: [200, 401]
+      register: elk_kibana_auth
+
+    - name: Set the kibana_system password
+      uri:
+        url: "{{ elk_elasticsearch_url }}/_security/user/kibana_system/_password"
+        method: POST
+        body_format: json
+        body:
+          password: "{{ elk_secrets.kibana_system }}"
+      changed_when: true
+      when: elk_kibana_auth.status == 401
+
+    # winlogbeat can only add events, it can not read or delete anything.
+    # read_pipeline : at each connection winlogbeat checks that its pipelines are loaded. The version 9.6.0 does it even with
+    # setup.pipelines.enabled: false, and does not send anything if it is not allowed.
+    - name: Create the winlogbeat role
+      uri:
+        url: "{{ elk_elasticsearch_url }}/_security/role/goad_winlogbeat"
+        method: PUT
+        body_format: json
+        body:
+          cluster: ["monitor", "read_pipeline"]
+          indices:
+            - names: ["winlogbeat-*"]
+              privileges: ["create_doc", "auto_configure"]
+      register: elk_role
+      changed_when: elk_role.json.role.created
+
+    - name: Create the winlogbeat user
+      uri:
+        url: "{{ elk_elasticsearch_url }}/_security/user/goad_winlogbeat"
+        method: PUT
+        body_format: json
+        body:
+          password: "{{ elk_secrets.winlogbeat }}"
+          roles: ["goad_winlogbeat"]
+      register: elk_user
+      changed_when: elk_user.json.created
+
+    # winlogbeat is the policy name used by default by winlogbeat, its own version never deletes the logs
+    - name: Read the retention policy
+      uri:
+        url: "{{ elk_elasticsearch_url }}/_ilm/policy/winlogbeat"
+        status_code: [200, 404]
+      register: elk_policy
+
+    - name: Set the retention policy
+      uri:
+        url: "{{ elk_elasticsearch_url }}/_ilm/policy/winlogbeat"
+        method: PUT
+        body_format: json
+        body:
+          policy:
+            phases: "{{ elk_retention_phases }}"
+      changed_when: true
+      when: elk_policy.status == 404 or elk_policy.json.winlogbeat.policy.phases != elk_retention_phases
+      vars:
+        elk_retention_phases:
+          hot:
+            min_age: 0ms
+            actions:
+              rollover:
+                max_age: "{{ elk_retention_rollover_age }}"
+                max_primary_shard_size: "{{ elk_retention_rollover_size }}"
+          delete:
+            min_age: "{{ elk_retention_delete_after }}"
+            actions:
+              delete:
+                delete_searchable_snapshot: true

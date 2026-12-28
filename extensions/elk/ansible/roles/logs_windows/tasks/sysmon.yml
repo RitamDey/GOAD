@@ -69,7 +69,7 @@
     "{{ sysmon_install_path }}\{{ sysmon_zip_sha256[:12] }}\Sysmon64.exe" -accepteula -i "{{ sysmon_install_path }}\sysmonconfig-export.xml"
   when: not sysmon_service.exists or sysmon_other_version
   vars: *sysmon_vars
-  notify: restart-winlogbeat
+  notify: restart winlogbeat
 
 - name: Read the configuration used by sysmon
   ansible.windows.win_command: C:\Windows\Sysmon64.exe -accepteula -c

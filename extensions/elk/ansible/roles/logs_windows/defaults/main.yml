@@ -1,11 +1,31 @@
+# Winlogbeat ---------------------------------------------
+# the version is elk_version, in the elk_common role
+winlogbeat_install_path: 'C:\Program Files\Elastic\winlogbeat'
+winlogbeat_home: '{{ winlogbeat_install_path }}\winlogbeat-{{ elk_version }}-windows-x86_64'
+
+# Do not send the events older than this value, on the first start and after a long stop
+winlogbeat_ignore_older: 72h
+
+# Add the raw xml of the event in event.original, uses more disk space (can also be set on one log with include_xml)
+winlogbeat_include_xml: false
+
+# The event logs to collect, see the purpose of each one in docs/mkdocs/docs/extensions/elk.md
+winlogbeat_event_logs:
+  - name: Microsoft-Windows-Sysmon/Operational
+  - name: Security
+  - name: System
+  - name: Application
+  - name: Windows PowerShell
+    event_id: 400, 403, 600, 800
+  - name: Microsoft-Windows-PowerShell/Operational
+    event_id: 4103, 4104, 4105, 4106
+  - name: Microsoft-Windows-WMI-Activity/Operational
+    event_id: 5857-5861
+
+# Sysmon -------------------------------------------------
 # Microsoft only offers the last version of sysmon to download, and it needs windows server 2019 when some labs use
 # windows server 2016. The version in the files folder (13.24) keeps the installation reproducible.
 sysmon_zip_sha256: 85bd77b8f0133b6bc164a1c1e9d8be676d57e4e469ee17f87ebd91735fe6c1bc
 # To use another version set the url (https://download.sysinternals.com/files/Sysmon.zip) and the sha256 of this version
 sysmon_zip_url: ""
 sysmon_install_path: 'C:\sysmon'
-
-winlogbeat_service:
-  install_path_64: "C:\\Program Files\\Elastic\\winlogbeat"
-  version: "7.17.6"
-  download: true

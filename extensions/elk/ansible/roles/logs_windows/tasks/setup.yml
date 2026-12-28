@@ -1,0 +1,106 @@
+# The index template, the ingest pipelines and the dashboards are the same for all the hosts : they are loaded only
+# one time by version, from the first windows host (winlogbeat does not exist on linux).
+- name: Read the elastic password and the kibana certificate on the elk vm
+  slurp:
+    src: "{{ item }}"
+  loop:
+    - "{{ elk_secrets_dir }}/elastic"
+    - "{{ elk_kibana_cert }}"
+  register: winlogbeat_setup_files
+  delegate_to: elk
+  become: yes
+  run_once: true
+  no_log: true
+
+- name: Check if the winlogbeat pipelines are loaded
+  uri:
+    url: "{{ elk_elasticsearch_url }}/_ingest/pipeline/winlogbeat-{{ elk_version }}-routing"
+    ca_path: "{{ elk_elasticsearch_ca }}"
+    url_username: elastic
+    url_password: "{{ winlogbeat_setup_files.results[0].content | b64decode | trim }}"
+    force_basic_auth: yes
+    status_code: [200, 404]
+  register: winlogbeat_pipeline
+  delegate_to: elk
+  become: yes
+  run_once: true
+  no_log: true
+
+- name: Load the winlogbeat template, pipelines and dashboards
+  when: winlogbeat_pipeline.status == 404
+  run_once: true
+  module_defaults:
+    uri:
+      ca_path: "{{ elk_elasticsearch_ca }}"
+      url_username: elastic
+      url_password: "{{ winlogbeat_setup_files.results[0].content | b64decode | trim }}"
+      force_basic_auth: yes
+  block:
+    - name: Generate a temporary password
+      set_fact:
+        winlogbeat_setup_password: "{{ lookup('password', '/dev/null length=32 chars=ascii_letters,digits') }}"
+      no_log: true
+
+    - name: Create a temporary elasticsearch role for the setup
+      uri:
+        url: "{{ elk_elasticsearch_url }}/_security/role/goad_winlogbeat_setup"
+        method: PUT
+        body_format: json
+        body:
+          cluster: ["monitor", "manage_ilm", "manage_index_templates", "manage_pipeline"]
+          indices:
+            - names: ["winlogbeat-*"]
+              privileges: ["manage"]
+      delegate_to: elk
+      become: yes
+      no_log: true
+
+    - name: Create a temporary elasticsearch user for the setup
+      uri:
+        url: "{{ elk_elasticsearch_url }}/_security/user/goad_winlogbeat_setup"
+        method: PUT
+        body_format: json
+        body:
+          password: "{{ winlogbeat_setup_password }}"
+          roles: ["goad_winlogbeat_setup", "kibana_admin"]
+      delegate_to: elk
+      become: yes
+      no_log: true
+
+    - name: Copy the kibana certificate
+      ansible.windows.win_copy:
+        content: "{{ winlogbeat_setup_files.results[1].content | b64decode }}"
+        dest: "{{ winlogbeat_install_path }}\\kibana.crt"
+
+    - name: Create the setup configuration
+      ansible.windows.win_template:
+        src: winlogbeat-setup.yml.j2
+        dest: "{{ winlogbeat_home }}\\winlogbeat-setup.yml"
+
+    - name: Run winlogbeat setup
+      ansible.windows.win_command: '"{{ winlogbeat_home }}\winlogbeat.exe" setup -c winlogbeat-setup.yml --index-management --pipelines --dashboards'
+      args:
+        chdir: "{{ winlogbeat_home }}"
+      environment:
+        ELASTICSEARCH_SETUP_PASSWORD: "{{ winlogbeat_setup_password }}"
+
+  always:
+    - name: Remove the setup files
+      ansible.windows.win_file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ winlogbeat_home }}\\winlogbeat-setup.yml"
+        - "{{ winlogbeat_install_path }}\\kibana.crt"
+
+    - name: Remove the temporary elasticsearch user and role
+      uri:
+        url: "{{ elk_elasticsearch_url }}/_security/{{ item }}/goad_winlogbeat_setup"
+        method: DELETE
+        status_code: [200, 404]
+      loop:
+        - user
+        - role
+      delegate_to: elk
+      become: yes
+      no_log: true

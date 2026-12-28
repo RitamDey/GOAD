@@ -9,3 +9,17 @@
   hosts: elk_log
   roles:
     - { role: 'logs_windows', tags: 'agent' }
+
+- name: Show how to access kibana
+  hosts: elk_server
+  gather_facts: no
+  roles:
+    - { role: 'elk_common', tags: ['elk', 'agent'] }
+  tasks:
+    - name: Kibana access
+      debug:
+        msg:
+          - "Kibana : {{ elk_kibana_url }}"
+          - "User : elastic"
+          - "Password : sudo cat {{ elk_secrets_dir }}/elastic (on the elk vm)"
+      tags: ['elk', 'agent']
