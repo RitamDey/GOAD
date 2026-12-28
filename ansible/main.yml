@@ -8,8 +8,6 @@
 
 # Prepare servers
 - import_playbook: build.yml
-# Add monitoring
-#- import_playbook: elk.yml
 
 # --------------------------------------------------------------------
 # VM ready - start insert specific scenario

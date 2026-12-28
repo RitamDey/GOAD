@@ -69,12 +69,12 @@ srv01 ansible_host=192.168.56.11 dns_domain=dc01 dict_key=srv01
 
 ### elk_server (optional)
 - install elk
-- usage : elk.yml
+- usage : elk extension (extensions/elk)
 - this group is just for the elk linux server
 
 ### elk_log (optional)
 - add log agent for elk
-- usage : elk.yml
+- usage : elk extension (extensions/elk)
 - this group is for all windows vm where we want to setup the elk agent
 
 ### update (optional)

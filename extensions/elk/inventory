@@ -7,6 +7,6 @@ elk ansible_host={{ip_range}}.50 ansible_connection=ssh ansible_port=22 ansible_
 elk
 
 ; add log agent for elk
-; usage : elk.yml
+; usage : elk extension (extensions/elk)
 [elk_log:children]
 domain

@@ -105,12 +105,12 @@ srv02
 [webdav]
 
 ; install elk
-; usage : elk.yml
+; usage : elk extension (extensions/elk)
 [elk_server]
 elk
 
 ; add log agent for elk
-; usage : elk.yml
+; usage : elk extension (extensions/elk)
 [elk_log]
 dc01
 srv01
