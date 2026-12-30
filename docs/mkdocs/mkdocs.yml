@@ -33,6 +33,7 @@ nav:
     - lx01: extensions/lx01.md
     - ws01: extensions/ws01.md
     - elk: extensions/elk.md
+    - telemetry: extensions/telemetry.md
     - wazuh: extensions/wazuh.md
   - 💻 Usage: 
     - index : usage/index.md

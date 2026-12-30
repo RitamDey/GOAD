@@ -5,6 +5,10 @@
 - Machine name : {{lab_name}}-WAZUH
 - Compatible with labs : *
 
+## With the telemetry extension
+
+The `telemetry` extension replaces the audit settings of this extension, and installs sysmon. Install it after this one, and launch `provision_extension telemetry` again after each `provision_extension wazuh`. See the [telemetry extension](../telemetry/README.md).
+
 ## prerequisites
 
 On ludus prepare template :
