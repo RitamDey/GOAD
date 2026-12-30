@@ -28,4 +28,6 @@ winlogbeat_event_logs:
 # To use another version change the url and the sha256.
 sysmon_zip_url: https://web.archive.org/web/20260624065118id_/https://download.sysinternals.com/files/Sysmon.zip
 sysmon_zip_sha256: 6d48089c7fae14944c82b06767b79ccba3cc26d13218a4227ed28c90f80d0f0e
+# Downloaded only one time on the computer running ansible, used for all the hosts and all the labs
+sysmon_zip_cache: "{{ role_path }}/files/Sysmon_{{ sysmon_zip_sha256[:12] }}.zip"
 sysmon_install_path: 'C:\sysmon'

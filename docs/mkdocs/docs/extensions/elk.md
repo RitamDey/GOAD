@@ -93,10 +93,15 @@ sysmon + audit policy --> event logs --> winlogbeat --https--> elasticsearch:920
 | sysmon configuration | [SwiftOnSecurity](https://github.com/SwiftOnSecurity/sysmon-config) (commit edd7376) with some changes for GOAD, search `GOAD` in the file |
 
 !!! info "sysmon download"
-    Microsoft only offers the last version of sysmon to download, so each windows computer downloads the copy of the microsoft file
-    saved by [archive.org](https://web.archive.org/web/20260624065118/https://download.sysinternals.com/files/Sysmon.zip). Its sha256 is
-    checked before the installation. If archive.org is not available, or to use another version, set `sysmon_zip_url` and `sysmon_zip_sha256`
-    in `globalsettings.ini`.
+    Microsoft only offers the last version of sysmon to download, so the copy of the microsoft file saved by
+    [archive.org](https://web.archive.org/web/20260624065118/https://download.sysinternals.com/files/Sysmon.zip) is used. Its sha256 is
+    checked before the installation.
+
+    Archive.org is a free service run by a non-profit : the file is downloaded only one time on the computer running goad, kept in
+    `extensions/elk/ansible/roles/logs_windows/files/` and used for all the hosts and all your labs. Do not delete it if you install your labs
+    again. If the download fails the error message explains how to add the file manually.
+
+    To use another version set `sysmon_zip_url` and `sysmon_zip_sha256` in `globalsettings.ini`.
 
 ## Collected events
 
