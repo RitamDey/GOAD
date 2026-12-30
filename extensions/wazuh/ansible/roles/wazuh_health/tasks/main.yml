@@ -1,0 +1,44 @@
+- name: Copy the health check
+  copy:
+    src: health.py
+    dest: /opt/wazuh/health.py
+    mode: "0755"
+
+- name: Check wazuh
+  command:
+    cmd: python3 /opt/wazuh/health.py
+    stdin: "{{ wazuh_health_parameters | to_json }}"
+  register: wazuh_health
+  changed_when: false
+  failed_when: false
+  vars:
+    wazuh_health_windows: "{{ groups['wazuh_agents'] | default([]) }}"
+    wazuh_health_linux: "{{ groups['wazuh_agents_linux'] | default([]) }}"
+    wazuh_health_parameters:
+      version: "{{ wazuh_version }}"
+      indexer_url: "{{ wazuh_indexer_url }}"
+      api_url: "{{ wazuh_api_url }}"
+      dashboard_password: "{{ wazuh_dashboard_password }}"
+      api_password: "{{ wazuh_api_password }}"
+      archives: "{{ wazuh_archive_all_events | bool }}"
+      retention_days: "{{ wazuh_retention_days }}"
+      wait_agents: 120
+      expected: >-
+        {%- set result = [] -%}
+        {%- for host in wazuh_health_windows + wazuh_health_linux -%}
+        {%- set _ = result.append({'name': host, 'ip': hostvars[host].ansible_host, 'os': 'windows' if host in wazuh_health_windows else 'linux'}) -%}
+        {%- endfor -%}
+        {{ result }}
+      sources:
+        windows: "{{ ['Security', 'System', 'Application'] + wazuh_windows_event_logs | map(attribute='name') | list }}"
+        # an agent upgraded from an old version still reads the files
+        linux: "{{ ['journald or /var/log/auth.log'] + wazuh_linux_logs | map(attribute='location') | list }}"
+
+- name: State of wazuh
+  debug:
+    msg: "{{ wazuh_health.stdout_lines }}"
+
+- name: Stop if something does not work
+  fail:
+    msg: "{{ wazuh_health.stdout_lines[-1:] if wazuh_health.stdout else wazuh_health.stderr }}"
+  when: wazuh_health.rc != 0

@@ -21,3 +21,18 @@
   become: yes
   roles:
     - { role: 'wazuh_agent_linux', tags: 'wazuh_agent_linux' }
+
+- name: Check that wazuh receives the events
+  hosts: wazuh_server
+  become: yes
+  vars_files:
+    - ../vars/lab_credentials.yml
+  roles:
+    # to launch only the checks : --tags health
+    - { role: 'wazuh_health', tags: 'health' }
+  post_tasks:
+    - name: Wazuh access
+      debug:
+        msg:
+          - "Dashboard : {{ wazuh_dashboard_url }}, user admin, password {{ wazuh_dashboard_password }}"
+          - "API : https://{{ wazuh_manager_host }}:55000, user wazuh, password {{ wazuh_api_password }}"
