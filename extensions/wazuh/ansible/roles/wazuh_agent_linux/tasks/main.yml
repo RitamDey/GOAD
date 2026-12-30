@@ -1,45 +1,83 @@
-- name: Gather service facts
-  ansible.builtin.service_facts:
+- name: Create the apt keyrings folder
+  file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
 
-- name: "Update cache"
-  ansible.builtin.apt:
-    update_cache: true
-    cache_valid_time: 86400
-  when: "'wazuh-agent.service' not in ansible_facts.services or ansible_facts.services['wazuh-agent.service'].state != 'running'"
-
-- name: Add required dependencies.
-  ansible.builtin.apt:
-    name:
-      - apt-transport-https
-      - gnupg2
-    state: present
-  when: "'wazuh-agent.service' not in ansible_facts.services or ansible_facts.services['wazuh-agent.service'].state != 'running'"
-
-- name: Install wazuh apt key
-  ansible.builtin.apt_key:
+- name: Add the wazuh repository key
+  get_url:
     url: https://packages.wazuh.com/key/GPG-KEY-WAZUH
-    state: present
-  when: "'wazuh-agent.service' not in ansible_facts.services or ansible_facts.services['wazuh-agent.service'].state != 'running'"
+    dest: /etc/apt/keyrings/wazuh.asc
+    checksum: "sha256:{{ wazuh_apt_key_sha256 }}"
+    mode: "0644"
 
-- name: Add Wazuh repository.
-  ansible.builtin.apt_repository:
-    repo: 'deb https://packages.wazuh.com/4.x/apt/ stable main'
-    state: present
-    update_cache: true
-  when: "'wazuh-agent.service' not in ansible_facts.services or ansible_facts.services['wazuh-agent.service'].state != 'running'"
+- name: Remove the repository added by the old version of this role
+  apt_repository:
+    repo: deb https://packages.wazuh.com/4.x/apt/ stable main
+    state: absent
+    update_cache: no
 
-- name: Install wazuh agent
-  ansible.builtin.apt: 
-    name: "wazuh-agent={{wazuh_version}}"
+- name: Add the wazuh repository
+  apt_repository:
+    repo: "deb [signed-by=/etc/apt/keyrings/wazuh.asc] https://packages.wazuh.com/4.x/apt/ stable main"
+    filename: wazuh
     state: present
+
+- name: Keep the agent on the version of the manager
+  copy:
+    dest: /etc/apt/preferences.d/wazuh
+    content: |
+      Package: wazuh-agent
+      Pin: version {{ wazuh_version }}-*
+      Pin-Priority: 990
+    mode: "0644"
+
+- name: Install or upgrade the wazuh agent
+  apt:
+    name: "wazuh-agent={{ wazuh_version }}-1"
+    state: present
+    update_cache: yes
   environment:
-    WAZUH_MANAGER: "{{wazuh_manager_host}}"
+    WAZUH_MANAGER: "{{ wazuh_manager_host }}"
     WAZUH_REGISTRATION_SERVER: "{{ wazuh_manager_host }}"
-  when: "'wazuh-agent.service' not in ansible_facts.services or ansible_facts.services['wazuh-agent.service'].state != 'running'"
+  notify: restart wazuh agent
 
-- name: Start and enable wazuh-agent
-  ansible.builtin.service:
+# an upgrade keeps the old address
+- name: Set the address of the manager
+  lineinfile:
+    path: /var/ossec/etc/ossec.conf
+    regexp: '^\s*<address>.*</address>'
+    line: "      <address>{{ wazuh_manager_host }}</address>"
+  notify: restart wazuh agent
+
+- name: Start the wazuh agent
+  systemd:
     name: wazuh-agent
     state: started
     enabled: yes
-  when: "'wazuh-agent.service' not in ansible_facts.services or ansible_facts.services['wazuh-agent.service'].state != 'running'"
+    daemon_reload: yes
+
+# now and not at the end of the playbook : if another task fails the restart would be lost
+- meta: flush_handlers
+
+- name: Log the commands executed by the users
+  when: wazuh_linux_audit | bool
+  block:
+    - name: Install auditd
+      apt:
+        name: auditd
+        state: present
+
+    # audit-wazuh-c is the key known by the default rules of wazuh for the executed commands
+    - name: Set the audit rules
+      copy:
+        dest: /etc/audit/rules.d/wazuh.rules
+        content: |
+          -a always,exit -F arch=b64 -S execve -F auid>=1000 -F auid!=-1 -k audit-wazuh-c
+          -a always,exit -F arch=b32 -S execve -F auid>=1000 -F auid!=-1 -k audit-wazuh-c
+        mode: "0640"
+      register: wazuh_audit_rules
+
+    - name: Load the audit rules
+      command: augenrules --load
+      when: wazuh_audit_rules is changed

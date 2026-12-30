@@ -1,28 +1,49 @@
-- name: Check if Wazuh Agent service is installed
-  win_service:
-    name: WazuhSvc
-  register: wazuh_agent_service
-
-- name: Create wazuh_install_location folder if not exist
+- name: Create the folder of the installer
   ansible.windows.win_file:
-    path: "{{wazuh_install_location}}"
+    path: "{{ wazuh_install_location }}"
     state: directory
 
-- name: Download Wazuh Agent MSI package
-  win_get_url:
-    url: "{{ wazuh_agent_install_package }}"
-    dest: "{{wazuh_install_location}}/wazuh-agent"
+- name: Download the wazuh agent
+  ansible.windows.win_get_url:
+    url: "https://packages.wazuh.com/4.x/windows/wazuh-agent-{{ wazuh_version }}-1.msi"
+    dest: "{{ wazuh_install_location }}\\wazuh-agent-{{ wazuh_version }}-1.msi"
+    checksum: "{{ wazuh_agent_msi_sha512 }}"
+    checksum_algorithm: sha512
   register: wazuh_agent_download
   until: wazuh_agent_download is succeeded
-  when: not wazuh_agent_service.exists
+  retries: 3
+  delay: 10
 
-- name: Install Wazuh Agent
-  win_command: msiexec.exe /i "{{wazuh_install_location}}\wazuh-agent" /q WAZUH_MANAGER={{ wazuh_manager_host }} WAZUH_REGISTRATION_SERVER={{ wazuh_manager_host }}
-  when: wazuh_agent_download is succeeded and not wazuh_agent_service.exists
+# Each version has its own product code : nothing is done if this version is installed, an older one is upgraded and keeps
+# its configuration and its registration.
+- name: Install or upgrade the wazuh agent
+  ansible.windows.win_package:
+    path: "{{ wazuh_install_location }}\\wazuh-agent-{{ wazuh_version }}-1.msi"
+    arguments: 'WAZUH_MANAGER="{{ wazuh_manager_host }}" WAZUH_REGISTRATION_SERVER="{{ wazuh_manager_host }}"'
+    log_path: "{{ wazuh_install_location }}\\wazuh-agent-install.log"
+    state: present
+  register: wazuh_agent_install
+  notify: restart wazuh agent
 
-- name: Start Wazuh Agent service
-  win_service:
+- name: Warn if a reboot is needed to finish the installation
+  debug:
+    msg: "{{ inventory_hostname }} must be restarted to finish the installation of the wazuh agent"
+  when: wazuh_agent_install.reboot_required | default(false)
+
+# an upgrade keeps the old address
+- name: Set the address of the manager
+  community.windows.win_lineinfile:
+    path: "{{ wazuh_agent_path }}\\ossec.conf"
+    regexp: '^\s*<address>.*</address>'
+    line: "      <address>{{ wazuh_manager_host }}</address>"
+  notify: restart wazuh agent
+
+# also starts an agent already installed but stopped
+- name: Start the wazuh agent
+  ansible.windows.win_service:
     name: WazuhSvc
     state: started
     start_mode: auto
-  when: wazuh_agent_download is succeeded and not wazuh_agent_service.exists
+
+# now and not at the end of the playbook : if another task fails the restart would be lost
+- meta: flush_handlers
