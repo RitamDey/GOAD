@@ -58,12 +58,12 @@ machine (the collected events are lost) and launch `install_extension wazuh` aga
 
 | | Address | User | Password |
 |---|---|---|---|
-| Dashboard | https://{{ip_range}}.51 | `admin` | `SuperSecure67!` |
-| API | https://{{ip_range}}.51:55000 | `wazuh` | `SuperSecure67!` |
+| Dashboard | https://{{ip_range}}.51 | `admin` | `SuperSecure67?` |
+| API | https://{{ip_range}}.51:55000 | `wazuh` | `SuperSecure67?` |
 
 - Example with the default ip range : https://192.168.56.51
 - The certificate is self-signed, accept the warning of your browser
-- These passwords are public, only for the lab. They are in `extensions/wazuh/vars/lab_credentials.yml` : to change them modify this file and launch `provision_extension wazuh`
+- These passwords are public, only for the lab. They are in `extensions/wazuh/vars/lab_credentials.yml` : to change them modify this file and launch `provision_extension wazuh`. Wazuh only accepts passwords of 8 to 64 characters with an upper case letter, a lower case letter, a number and one of these symbols : `. * + ? -`
 
 | Port of the wazuh machine | Used by |
 |---|---|
@@ -135,8 +135,8 @@ ansible-playbook -i ../../../ad/<lab>/data/inventory -i ../../../workspace/<inst
 - The indices and the log files of the manager are deleted after 7 days (`wazuh_retention_days`). This limits the age of the events, not the total size
 - The 8GB of ram are the value recommended by wazuh, not measured in a full lab. To measure it copy `extensions/wazuh/scripts/benchmark.py` on the wazuh machine :
 ```bash
-sudo python3 benchmark.py 'SuperSecure67!' idle 30 >> benchmark.csv
-sudo python3 benchmark.py 'SuperSecure67!' attacks 60 >> benchmark.csv
+sudo python3 benchmark.py 'SuperSecure67?' idle 30 >> benchmark.csv
+sudo python3 benchmark.py 'SuperSecure67?' attacks 60 >> benchmark.csv
 ```
 
 ## Troubleshooting

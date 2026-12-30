@@ -20,8 +20,8 @@ instance_id> install_extension wazuh
 
 ## Access
 
-- dashboard : https://{{ip_range}}.51, user `admin`, password `SuperSecure67!`
-- api : https://{{ip_range}}.51:55000, user `wazuh`, password `SuperSecure67!`
+- dashboard : https://{{ip_range}}.51, user `admin`, password `SuperSecure67?`
+- api : https://{{ip_range}}.51:55000, user `wazuh`, password `SuperSecure67?`
 
 These passwords are public and only for the lab, do not use them anywhere else. To change them modify `vars/lab_credentials.yml`.
 

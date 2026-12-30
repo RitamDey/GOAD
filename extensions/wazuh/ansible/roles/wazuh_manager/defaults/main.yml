@@ -1,2 +1,5 @@
 # Free disk space needed by the first start of the manager to unpack its vulnerability database (then it uses 12GB)
 wazuh_minimum_free_gb: 20
+
+# Tool of wazuh to change the passwords, installed with the indexer
+wazuh_passwords_tool: /usr/share/wazuh-indexer/plugins/opensearch-security/tools/wazuh-passwords-tool.sh
