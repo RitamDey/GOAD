@@ -1,0 +1,14 @@
+# Rules of SOCFortress : https://github.com/socfortress/Wazuh-Rules
+# The commit is checked, to always install the same content. This release passes its own tests on wazuh 4.14.12.
+wazuh_socfortress_release: rules-790
+wazuh_socfortress_commit: 79cdc6d3ae1e4cd3ba0129eddc9afda1540be1d6
+
+# Folders of the repository to install. Only the packs using the events collected in the lab.
+wazuh_socfortress_packs:
+  - Active Directory Attacks
+  - Windows_Sysmon
+  - Sysmon New Events     # needed by Windows_Sysmon
+  - Windows Powershell
+  - Windows Sigma Rules
+  - Endpoint Threats
+  - Exclusion Rules       # less false positives

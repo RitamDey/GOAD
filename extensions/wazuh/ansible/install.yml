@@ -7,6 +7,7 @@
     - ../vars/lab_credentials.yml
   roles:
     - { role: 'wazuh_manager', tags: 'wazuh_manager' }
+    - { role: 'wazuh_socfortress', tags: ['wazuh_manager', 'socfortress'] }
 
 - name: Install Wazuh Agent
   hosts: wazuh_agents

@@ -1,0 +1,50 @@
+- name: Read the SOCFortress rules already installed
+  slurp:
+    src: /var/ossec/etc/goad_socfortress.version
+  register: wazuh_socfortress_installed
+  failed_when: false
+
+- name: Install the SOCFortress rules
+  when: wazuh_socfortress_installed.content | default('') | b64decode | trim != wazuh_socfortress_wanted
+  vars:
+    wazuh_socfortress_wanted: "{{ wazuh_socfortress_commit }} {{ wazuh_socfortress_packs | join(',') }}"
+  block:
+    - name: Install git
+      apt:
+        name: git
+        state: present
+
+    - name: Download the SOCFortress rules
+      git:
+        repo: https://github.com/socfortress/Wazuh-Rules.git
+        dest: /opt/wazuh/socfortress
+        version: "{{ wazuh_socfortress_release }}"
+        depth: 1
+        force: yes
+      register: wazuh_socfortress_git
+
+    - name: Check the commit of the SOCFortress rules
+      assert:
+        that: wazuh_socfortress_git.after == wazuh_socfortress_commit
+        fail_msg: "{{ wazuh_socfortress_release }} is now the commit {{ wazuh_socfortress_git.after }}, {{ wazuh_socfortress_commit }} was expected"
+
+    - name: Copy the installation script
+      copy:
+        src: install_packs.sh
+        dest: /opt/wazuh/install_packs.sh
+        mode: "0755"
+
+    - name: Install the packs in the manager
+      command:
+        argv: "{{ ['/opt/wazuh/install_packs.sh', '/opt/wazuh/socfortress'] + wazuh_socfortress_packs }}"
+      register: wazuh_socfortress_result
+
+    - name: Result of the installation
+      debug:
+        msg: "{{ wazuh_socfortress_result.stdout_lines | last }}"
+
+    - name: Save the installed version
+      copy:
+        dest: /var/ossec/etc/goad_socfortress.version
+        content: "{{ wazuh_socfortress_wanted }}\n"
+        mode: "0644"
