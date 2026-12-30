@@ -23,9 +23,9 @@ winlogbeat_event_logs:
     event_id: 5857-5861
 
 # Sysmon -------------------------------------------------
-# Microsoft only offers the last version of sysmon to download, and it needs windows server 2019 when some labs use
-# windows server 2016. The version in the files folder (13.24) keeps the installation reproducible.
-sysmon_zip_sha256: 85bd77b8f0133b6bc164a1c1e9d8be676d57e4e469ee17f87ebd91735fe6c1bc
-# To use another version set the url (https://download.sysinternals.com/files/Sysmon.zip) and the sha256 of this version
-sysmon_zip_url: ""
+# Sysmon 15.21, the last version for windows server 2016 (used by GOAD). Microsoft only offers the last version to download,
+# this is the copy of the microsoft file saved by archive.org the 2026-06-24. The sha256 is checked before using it.
+# To use another version change the url and the sha256.
+sysmon_zip_url: https://web.archive.org/web/20260624065118id_/https://download.sysinternals.com/files/Sysmon.zip
+sysmon_zip_sha256: 6d48089c7fae14944c82b06767b79ccba3cc26d13218a4227ed28c90f80d0f0e
 sysmon_install_path: 'C:\sysmon'

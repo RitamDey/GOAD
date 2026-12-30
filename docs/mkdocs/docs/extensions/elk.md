@@ -89,12 +89,14 @@ sysmon + audit policy --> event logs --> winlogbeat --https--> elasticsearch:920
 | Version | Value |
 |---|---|
 | elasticsearch, kibana, winlogbeat | 9.6.0 (`elk_version`), maintained until october 2027 or later. 8.19 is only maintained until january 2027 |
-| sysmon | 13.24, included in the extension. Microsoft only offers the last version to download, and it needs windows server 2019 |
+| sysmon | 15.21, the last version for windows server 2016 (15.22 and later need windows server 2019) |
 | sysmon configuration | [SwiftOnSecurity](https://github.com/SwiftOnSecurity/sysmon-config) (commit edd7376) with some changes for GOAD, search `GOAD` in the file |
 
-!!! warning "sysmon 13.24"
-    This version is affected by CVE-2023-29343 (local privilege escalation, fixed in 14.16). To use another version download it from
-    microsoft and set `sysmon_zip_url` and `sysmon_zip_sha256`.
+!!! info "sysmon download"
+    Microsoft only offers the last version of sysmon to download, so each windows computer downloads the copy of the microsoft file
+    saved by [archive.org](https://web.archive.org/web/20260624065118/https://download.sysinternals.com/files/Sysmon.zip). Its sha256 is
+    checked before the installation. If archive.org is not available, or to use another version, set `sysmon_zip_url` and `sysmon_zip_sha256`
+    in `globalsettings.ini`.
 
 ## Collected events
 

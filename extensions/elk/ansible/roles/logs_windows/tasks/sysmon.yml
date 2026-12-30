@@ -3,31 +3,26 @@
     path: "{{ sysmon_install_path }}"
     state: directory
 
-- name: Copy the sysmon zip
-  ansible.windows.win_copy:
-    src: Sysmon.zip
-    dest: "{{ sysmon_install_path }}\\Sysmon.zip"
-  when: sysmon_zip_url == ''
-
-- name: Download the sysmon zip
-  ansible.windows.win_get_url:
-    url: "{{ sysmon_zip_url }}"
-    dest: "{{ sysmon_install_path }}\\Sysmon.zip"
-    checksum: "{{ sysmon_zip_sha256 }}"
-    checksum_algorithm: sha256
-  when: sysmon_zip_url != ''
-
-- name: Read the checksum of the sysmon zip
+- name: Read the sysmon zip already here
   ansible.windows.win_stat:
     path: "{{ sysmon_install_path }}\\Sysmon.zip"
     get_checksum: yes
     checksum_algorithm: sha256
   register: sysmon_zip
 
-- name: Check the checksum of the sysmon zip
-  assert:
-    that: sysmon_zip.stat.checksum == sysmon_zip_sha256
-    fail_msg: "The sha256 of Sysmon.zip is {{ sysmon_zip.stat.checksum }}, {{ sysmon_zip_sha256 }} was expected (sysmon_zip_sha256)"
+# archive.org can be slow. The module fails if the file does not have the expected sha256.
+- name: Download the sysmon zip
+  ansible.windows.win_get_url:
+    url: "{{ sysmon_zip_url }}"
+    dest: "{{ sysmon_install_path }}\\Sysmon.zip"
+    checksum: "{{ sysmon_zip_sha256 }}"
+    checksum_algorithm: sha256
+    url_timeout: 120
+  register: sysmon_download
+  until: sysmon_download is succeeded
+  retries: 3
+  delay: 20
+  when: sysmon_zip.stat.checksum | default('') != sysmon_zip_sha256
 
 # one folder by version, to know if the zip is already extracted
 - name: Unzip sysmon
