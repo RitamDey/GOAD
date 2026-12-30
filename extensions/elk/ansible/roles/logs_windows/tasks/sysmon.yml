@@ -3,31 +3,43 @@
     path: "{{ sysmon_install_path }}"
     state: directory
 
-- name: Copy the sysmon zip
-  ansible.windows.win_copy:
-    src: Sysmon.zip
-    dest: "{{ sysmon_install_path }}\\Sysmon.zip"
-  when: sysmon_zip_url == ''
-
-- name: Download the sysmon zip
-  ansible.windows.win_get_url:
-    url: "{{ sysmon_zip_url }}"
-    dest: "{{ sysmon_install_path }}\\Sysmon.zip"
-    checksum: "{{ sysmon_zip_sha256 }}"
-    checksum_algorithm: sha256
-  when: sysmon_zip_url != ''
-
-- name: Read the checksum of the sysmon zip
+- name: Read the sysmon zip already on the host
   ansible.windows.win_stat:
     path: "{{ sysmon_install_path }}\\Sysmon.zip"
     get_checksum: yes
     checksum_algorithm: sha256
   register: sysmon_zip
 
-- name: Check the checksum of the sysmon zip
-  assert:
-    that: sysmon_zip.stat.checksum == sysmon_zip_sha256
-    fail_msg: "The sha256 of Sysmon.zip is {{ sysmon_zip.stat.checksum }}, {{ sysmon_zip_sha256 }} was expected (sysmon_zip_sha256)"
+# archive.org is a free service run by a non-profit, keep the number of requests as low as possible :
+# only one download, on the computer running ansible, and only if a host needs it. The file is kept for the next labs.
+- name: Get sysmon on the computer running ansible
+  run_once: true
+  delegate_to: localhost
+  become: no
+  when: >-
+    ansible_play_hosts | map('extract', hostvars, 'sysmon_zip') | map(attribute='stat')
+    | map(attribute='checksum', default='') | reject('equalto', sysmon_zip_sha256) | list | length > 0
+  block:
+    # no request if the file is already here with the good sha256
+    - name: Download the sysmon zip
+      get_url:
+        url: "{{ sysmon_zip_url }}"
+        dest: "{{ sysmon_zip_cache }}"
+        checksum: "sha256:{{ sysmon_zip_sha256 }}"
+        mode: "0644"
+        timeout: 120
+  rescue:
+    - name: Explain how to download sysmon manually
+      fail:
+        msg: >-
+          Sysmon can not be downloaded : {{ ansible_failed_result.msg | default('unknown error') }} {{ ansible_failed_result.response | default('') }}.
+          Wait some minutes before a new try, or download {{ sysmon_zip_url }} with a browser and save it as {{ sysmon_zip_cache }}
+
+- name: Copy the sysmon zip
+  ansible.windows.win_copy:
+    src: "{{ sysmon_zip_cache }}"
+    dest: "{{ sysmon_install_path }}\\Sysmon.zip"
+  when: sysmon_zip.stat.checksum | default('') != sysmon_zip_sha256
 
 # one folder by version, to know if the zip is already extracted
 - name: Unzip sysmon
