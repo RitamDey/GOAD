@@ -1,0 +1,34 @@
+# Shared by all the wazuh roles.
+# The manager, the indexer, the dashboard and all the agents use the same version.
+wazuh_version: "4.14.12"
+# published by wazuh : https://packages.wazuh.com/4.x/checksums/wazuh/<version>/wazuh-agent-<version>-1.msi.sha512
+wazuh_agent_msi_sha512: 23c5081ba15cafbd33034476bea54f29871d11672129334179b3ed1edd0e3a2aedf12625d3c53df384c1ce8392a33708e22a7fc80abd100073f51d7f5367d693
+# sha256 of https://packages.wazuh.com/key/GPG-KEY-WAZUH (fingerprint 0DCF CA55 47B1 9D2A 6099 5060 96B3 EE5F 2911 1145)
+wazuh_apt_key_sha256: a378ca8dfa6b72122df288f64a0cde54f1cbfa3db9b43e6865cb73def35b5b17
+
+wazuh_manager_host: "{{ hostvars['wazuh'].ansible_host }}"
+wazuh_indexer_url: "https://127.0.0.1:9200"
+wazuh_api_url: "https://127.0.0.1:55000"
+wazuh_dashboard_url: "https://{{ wazuh_manager_host }}"
+
+# Keep all the events received from the agents in the wazuh-archives-* indices, not only the alerts. Needed to search
+# in the raw events and to write new rules, uses more disk space.
+wazuh_archive_all_events: true
+
+# Event logs of the windows computers, in addition to Application, Security and System (see docs/mkdocs/docs/extensions/wazuh.md).
+# query : do not use < or >, they are not supported in the configuration of wazuh
+wazuh_windows_event_logs:
+  - name: Microsoft-Windows-Sysmon/Operational
+  - name: Microsoft-Windows-PowerShell/Operational
+  - name: Windows PowerShell
+  - name: Microsoft-Windows-WMI-Activity/Operational
+    query: Event/System[EventID = 5857 or EventID = 5858 or EventID = 5859 or EventID = 5860 or EventID = 5861]
+  - name: Microsoft-Windows-Windows Defender/Operational
+
+# Logs of the linux computers, in addition to the default ones (auth.log, syslog, dpkg.log...)
+wazuh_linux_logs:
+  - location: /var/log/audit/audit.log
+    format: audit
+
+# The indices and the log files of the manager are deleted after this number of days
+wazuh_retention_days: 7

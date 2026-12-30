@@ -1,0 +1,96 @@
+- name: Read the wazuh packages already installed
+  command:
+    argv: ['dpkg-query', '-W', '-f=${Package} ${db:Status-Abbrev} ${Version}\n', 'wazuh-indexer', 'wazuh-manager', 'wazuh-dashboard']
+  register: wazuh_packages
+  changed_when: false
+  failed_when: false
+
+- name: Search another version
+  set_fact:
+    wazuh_other_version: "{{ wazuh_packages.stdout_lines | select('search', '^wazuh.* ii ') | reject('search', ' ' ~ (wazuh_version | regex_escape) ~ '-') | list }}"
+
+- name: Stop if another version is installed
+  assert:
+    that: wazuh_other_version | length == 0
+    fail_msg: >-
+      {{ wazuh_other_version | join(', ') }} is installed and this extension does not upgrade it to {{ wazuh_version }}.
+      Destroy the wazuh vm (the collected events will be lost), then launch install_extension wazuh again.
+
+# created at the end of the installation : the packages can be there without their configuration if it was interrupted
+- name: Check if the installation was finished
+  stat:
+    path: /opt/wazuh/installed
+  register: wazuh_finished
+
+- name: Install wazuh
+  when: not wazuh_finished.stat.exists
+  block:
+    - name: Read the free disk space
+      command: df --output=avail --block-size=1G /var
+      register: wazuh_disk
+      changed_when: false
+
+    - name: Check the free disk space
+      assert:
+        that: wazuh_disk.stdout_lines | last | int >= wazuh_minimum_free_gb
+        fail_msg: >-
+          Only {{ wazuh_disk.stdout_lines | last | trim }}GB free, wazuh needs {{ wazuh_minimum_free_gb }}GB. Increase the disk of the wazuh vm.
+          If the disk is bigger than the partition (vagrant boxes) : sudo lvextend -r -l +100%FREE /dev/mapper/ubuntu--vg-ubuntu--lv
+
+    - name: Create the /opt/wazuh folder
+      file:
+        path: /opt/wazuh
+        state: directory
+        mode: "0700"
+
+    # https://packages.wazuh.com/4.14/wazuh-install.sh always installs the last 4.14 version, this is the script of the version used here
+    - name: Copy the wazuh installer
+      copy:
+        src: "wazuh-install-{{ wazuh_version }}.sh"
+        dest: /opt/wazuh/wazuh-install.sh
+        mode: "0700"
+
+    # -o : remove what is left by an interrupted installation, nothing on a new vm
+    - name: Install the indexer, the manager and the dashboard (this will take some minutes)
+      command: bash wazuh-install.sh -a -i -o
+      args:
+        chdir: /opt/wazuh
+
+    - name: Save that the installation is finished
+      copy:
+        dest: /opt/wazuh/installed
+        content: "{{ wazuh_version }}\n"
+        mode: "0644"
+
+  rescue:
+    - name: Read the log of the installer
+      command: tail -n 25 /var/log/wazuh-install.log
+      register: wazuh_install_log
+      changed_when: false
+      failed_when: false
+
+    - name: Stop, the agents can not be installed without the manager
+      fail:
+        msg:
+          - "The installation of wazuh failed : {{ ansible_failed_result.msg | default('') }}"
+          - "{{ wazuh_install_log.stdout_lines | default([]) }}"
+
+- name: Keep wazuh on this version
+  copy:
+    dest: /etc/apt/preferences.d/wazuh
+    content: |
+      Package: wazuh-indexer wazuh-manager wazuh-dashboard
+      Pin: version {{ wazuh_version }}-*
+      Pin-Priority: 990
+    mode: "0644"
+
+- name: Start the services
+  systemd:
+    name: "{{ item }}"
+    state: started
+    enabled: yes
+  loop:
+    - wazuh-indexer
+    - wazuh-manager
+    - filebeat
+    - wazuh-dashboard

@@ -1,0 +1,9 @@
+- name: restart wazuh-manager
+  systemd:
+    name: wazuh-manager
+    state: restarted
+
+- name: restart filebeat
+  systemd:
+    name: filebeat
+    state: restarted

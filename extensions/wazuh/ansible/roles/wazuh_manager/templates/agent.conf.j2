@@ -1,0 +1,22 @@
+<!-- {{ ansible_managed }} -->
+<!-- Added to the default configuration of the agents (Application, Security and System logs, file integrity, SCA, inventory...) -->
+<agent_config os="Windows">
+{% for log in wazuh_windows_event_logs %}
+  <localfile>
+    <location>{{ log.name }}</location>
+    <log_format>eventchannel</log_format>
+{% if log.query is defined %}
+    <query>{{ log.query }}</query>
+{% endif %}
+  </localfile>
+{% endfor %}
+</agent_config>
+
+<agent_config os="Linux">
+{% for log in wazuh_linux_logs %}
+  <localfile>
+    <location>{{ log.location }}</location>
+    <log_format>{{ log.format }}</log_format>
+  </localfile>
+{% endfor %}
+</agent_config>

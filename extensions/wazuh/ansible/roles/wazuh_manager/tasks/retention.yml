@@ -1,0 +1,62 @@
+- name: Set the retention in the indexer
+  module_defaults:
+    uri:
+      url_username: admin
+      url_password: "{{ wazuh_dashboard_password }}"
+      force_basic_auth: yes
+      ca_path: /etc/wazuh-indexer/certs/root-ca.pem
+  block:
+    - name: Read the retention policy
+      uri:
+        url: "{{ wazuh_indexer_url }}/_plugins/_ism/policies/goad_retention"
+        status_code: [200, 404]
+      register: wazuh_policy
+
+    # the policy is applied to the new indices by ism_template
+    - name: Set the retention policy
+      uri:
+        url: "{{ wazuh_indexer_url }}/_plugins/_ism/policies/goad_retention{{ wazuh_policy_version }}"
+        method: PUT
+        body_format: json
+        body:
+          policy:
+            description: "GOAD : delete the events after {{ wazuh_retention_days }} days"
+            default_state: keep
+            states:
+              - name: keep
+                actions: []
+                transitions:
+                  - state_name: delete
+                    conditions:
+                      min_index_age: "{{ wazuh_retention_days }}d"
+              - name: delete
+                actions:
+                  - delete: {}
+                transitions: []
+            ism_template:
+              - index_patterns: ["wazuh-alerts-*", "wazuh-archives-*", "wazuh-monitoring-*", "wazuh-statistics-*"]
+                priority: 100
+        status_code: [200, 201]
+      when: wazuh_policy.status == 404 or wazuh_policy.json.policy.states[0].transitions[0].conditions.min_index_age != wazuh_retention_days ~ 'd'
+      changed_when: true
+      register: wazuh_policy_set
+      vars:
+        wazuh_policy_version: "{{ '' if wazuh_policy.status == 404 else '?if_seq_no=' ~ wazuh_policy.json._seq_no ~ '&if_primary_term=' ~ wazuh_policy.json._primary_term }}"
+
+    - name: Apply the policy to the existing indices
+      uri:
+        url: "{{ wazuh_indexer_url }}/_plugins/_ism/{{ 'add' if wazuh_policy.status == 404 else 'change_policy' }}/wazuh-alerts-*,wazuh-archives-*,wazuh-monitoring-*,wazuh-statistics-*"
+        method: POST
+        body_format: json
+        body:
+          policy_id: goad_retention
+      when: wazuh_policy_set is changed
+
+# the manager compresses its log files but never deletes them
+- name: Delete the old log files of the manager
+  copy:
+    dest: /etc/cron.daily/goad-wazuh-retention
+    content: |
+      #!/bin/sh
+      find /var/ossec/logs/alerts /var/ossec/logs/archives -type f -mtime +{{ wazuh_retention_days }} -delete
+    mode: "0755"

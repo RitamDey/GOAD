@@ -1,0 +1,51 @@
+# Configuration sent by the manager to all the agents
+- name: Set the events collected by the agents
+  template:
+    src: agent.conf.j2
+    dest: /var/ossec/etc/shared/default/agent.conf
+    owner: wazuh
+    group: wazuh
+    mode: "0660"
+    validate: /var/ossec/bin/verify-agent-conf -f %s
+  notify: restart wazuh-manager
+
+# The alerts are always indexed, the archives are all the events received from the agents
+- name: Choose if the manager keeps all the events
+  replace:
+    path: /var/ossec/etc/ossec.conf
+    regexp: '<logall_json>.*</logall_json>'
+    replace: "<logall_json>{{ 'yes' if wazuh_archive_all_events | bool else 'no' }}</logall_json>"
+  notify: restart wazuh-manager
+
+- name: Choose if all the events are sent to the indexer
+  replace:
+    path: /etc/filebeat/filebeat.yml
+    regexp: '(archives:\n\s+enabled: )\w+'
+    replace: '\g<1>{{ wazuh_archive_all_events | bool | lower }}'
+  notify: restart filebeat
+
+- meta: flush_handlers
+
+# the dashboard only creates the wazuh-alerts-* pattern
+- name: Show all the events in the dashboard (Explore > Discover)
+  uri:
+    url: https://127.0.0.1/api/saved_objects/index-pattern/wazuh-archives
+    method: POST
+    validate_certs: no
+    url_username: admin
+    url_password: "{{ wazuh_dashboard_password }}"
+    force_basic_auth: yes
+    headers:
+      osd-xsrf: "true"
+    body_format: json
+    body:
+      attributes:
+        title: "wazuh-archives-*"
+        timeFieldName: timestamp
+    status_code: [200, 409]
+  register: wazuh_index_pattern
+  changed_when: wazuh_index_pattern.status == 200
+  until: wazuh_index_pattern.status in [200, 409]
+  retries: 30
+  delay: 5
+  when: wazuh_archive_all_events | bool
