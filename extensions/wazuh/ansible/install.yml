@@ -12,6 +12,8 @@
   hosts: wazuh_agents
   roles:
     - { role: 'wazuh_agent', tags: 'wazuh_agent' }
+    # creates the events needed by the rules, wazuh only reads the event logs
+    - { role: 'windows_audit', tags: ['wazuh_agent', 'windows_audit'] }
 
 - name: Install Wazuh Agent
   hosts: wazuh_agents_linux
