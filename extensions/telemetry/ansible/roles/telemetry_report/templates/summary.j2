@@ -1,0 +1,10 @@
+{% for name in ansible_play_hosts_all %}
+{{ name }}
+{% if hostvars[name].telemetry_checks is not defined %}
+  ERROR no answer : the installation failed before the checks, see the errors above
+{% else %}
+{% for check in hostvars[name].telemetry_checks %}
+  {{ 'OK   ' if check.ok else 'ERROR' }} {{ check.name }}{{ ' : ' ~ check.detail if check.detail else '' }}
+{% endfor %}
+{% endif %}
+{% endfor %}

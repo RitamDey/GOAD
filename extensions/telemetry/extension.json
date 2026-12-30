@@ -1,0 +1,9 @@
+{
+    "name": "telemetry",
+    "description": "Configure the logs created by the windows and linux computers (sysmon, audit policy, powershell, applocker in audit mode, auditd)",
+    "machines": [],
+    "compatibility": [
+        "*"
+    ],
+    "impact": "no new machine. Replace the sysmon, audit and applocker settings of the elk, wazuh and elastic-edr extensions on all the domain computers. The logs are not sent anywhere, this is the job of the other extensions"
+}

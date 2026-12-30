@@ -1,0 +1,14 @@
+- name: Read the state of the logs
+  command:
+    argv:
+      - python3
+      - "-"
+      - "{{ {'auditd': telemetry_linux_auditd | bool, 'logs': telemetry_linux_logs | bool, 'sysmon': telemetry_linux_sysmon | bool,
+             'ssh_log_level': telemetry_sshd_log_level} | to_json }}"
+    stdin: "{{ lookup('file', 'check_linux.py') }}"
+  register: telemetry_state
+  changed_when: false
+
+- name: Save the state for the summary
+  set_fact:
+    telemetry_checks: "{{ telemetry_state.stdout | from_json }}"

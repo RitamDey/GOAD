@@ -1,0 +1,14 @@
+; EXTENSION : TELEMETRY ------------------------------------------
+; no new machine, only groups of computers already in the lab
+
+; not defined in all the labs, an empty group avoids an error on the group below
+[linux_domain]
+
+; Recipe associations -------------------
+; usage : install.yml
+[telemetry_windows:children]
+domain
+
+; to add other linux machines (elk, wazuh, guacamole...) write their name in a [telemetry_linux] section
+[telemetry_linux:children]
+linux_domain

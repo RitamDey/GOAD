@@ -1,0 +1,17 @@
+- name: Read the state of the logs
+  ansible.windows.win_powershell:
+    script: "{{ lookup('file', 'check_windows.ps1') }}"
+    parameters:
+      Sysmon: "{{ telemetry_windows_sysmon | bool }}"
+      SysmonConfig: "{{ telemetry_sysmon_path }}\\sysmonconfig.xml"
+      Audit: "{{ telemetry_windows_audit | bool }}"
+      AuditPolicy: "{{ telemetry_audit_policy + windows_audit_policy_extra }}"
+      ModuleLogging: "{{ windows_audit_powershell_module_logging | bool | int }}"
+      ScriptBlockLogging: "{{ windows_audit_powershell_script_block_logging | bool | int }}"
+      AppLocker: "{{ telemetry_windows_applocker | bool }}"
+      AppLockerEventLogs: "{{ telemetry_applocker_event_logs }}"
+  register: telemetry_state
+
+- name: Save the state for the summary
+  set_fact:
+    telemetry_checks: "{{ telemetry_state.output }}"

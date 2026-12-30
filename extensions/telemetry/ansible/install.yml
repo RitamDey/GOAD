@@ -1,0 +1,55 @@
+# Configure the logs created by the computers of the lab. Nothing is sent to a server, this is the job of the
+# elk, wazuh and elastic-edr extensions.
+# Launch it after them : it replaces their sysmon, audit and applocker settings.
+# All the settings are in roles/telemetry_common/defaults/main.yml
+
+- name: Configure the logs of the windows computers
+  hosts: telemetry_windows
+  gather_facts: no
+  roles:
+    - { role: 'telemetry_sysmon', tags: ['windows', 'sysmon'], when: telemetry_windows_sysmon | bool }
+    - { role: 'telemetry_windows_audit', tags: ['windows', 'audit'], when: telemetry_windows_audit | bool }
+    - { role: 'telemetry_applocker', tags: ['windows', 'applocker'], when: telemetry_windows_applocker | bool }
+
+- name: Configure the logs of the linux computers
+  hosts: telemetry_linux
+  become: yes
+  pre_tasks:
+    - name: Check the linux distribution
+      assert:
+        that: ansible_facts.os_family == 'Debian'
+        fail_msg: "The telemetry extension only supports debian and ubuntu, {{ inventory_hostname }} is {{ ansible_facts.distribution }}"
+      tags: ['linux', 'auditd', 'logs', 'sysmon_linux']
+  roles:
+    - { role: 'telemetry_linux_auditd', tags: ['linux', 'auditd'], when: telemetry_linux_auditd | bool }
+    - { role: 'telemetry_linux_logs', tags: ['linux', 'logs'], when: telemetry_linux_logs | bool }
+    - { role: 'telemetry_linux_sysmon', tags: ['linux', 'sysmon_linux'], when: telemetry_linux_sysmon | bool }
+
+# always : also after a partial installation (--tags sysmon). To launch only the checks : --tags report
+- name: Check the windows computers
+  hosts: telemetry_windows
+  gather_facts: no
+  tasks:
+    - import_role:
+        name: telemetry_report
+        tasks_from: windows
+      tags: ['always', 'report']
+
+- name: Check the linux computers
+  hosts: telemetry_linux
+  gather_facts: no
+  become: yes
+  tasks:
+    - import_role:
+        name: telemetry_report
+        tasks_from: linux
+      tags: ['always', 'report']
+
+- name: Show the state of all the computers
+  hosts: telemetry_windows:telemetry_linux
+  gather_facts: no
+  tasks:
+    - import_role:
+        name: telemetry_report
+        tasks_from: summary
+      tags: ['always', 'report']

@@ -1,0 +1,21 @@
+# once for all the computers. ansible_play_hosts_all also contains the computers with an error in the plays above
+- name: State of the logs
+  run_once: true
+  debug:
+    msg: "{{ lookup('template', 'summary.j2').splitlines() }}"
+
+- name: Check that the logs are configured on all the computers
+  run_once: true
+  assert:
+    that: telemetry_errors | length == 0
+    success_msg: "The logs are configured. To send them to a server use the elk, wazuh or elastic-edr extension"
+    fail_msg: "Something is wrong on {{ telemetry_errors | join(', ') }}, see the lines with ERROR above. To try again : provision_extension telemetry"
+  vars:
+    telemetry_errors: >-
+      {%- set errors = [] -%}
+      {%- for name in ansible_play_hosts_all -%}
+      {%- if hostvars[name].telemetry_checks is not defined or hostvars[name].telemetry_checks | rejectattr('ok') | list | length > 0 -%}
+      {%- set _ = errors.append(name) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ errors }}
