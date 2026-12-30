@@ -1,0 +1,27 @@
+title: Kerberoasting With RC4 Service Ticket
+id: 6b0c5a0e-3a0b-4a5e-9d0c-6f3d5a1c7e21
+status: experimental
+description: A user requests a service ticket encrypted with RC4 for a service account. The offline cracking tools ask for RC4 because it is faster to crack.
+references:
+    - https://attack.mitre.org/techniques/T1558/003/
+author: GOAD
+date: 2026-12-28
+tags:
+    - attack.credential-access
+    - attack.t1558.003
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4769
+        TicketEncryptionType: '0x17'
+        Status: '0x0'
+    filter_computer_accounts:
+        ServiceName|endswith: '$'
+    filter_krbtgt:
+        ServiceName: krbtgt
+    condition: selection and not 1 of filter_*
+falsepositives:
+    - Old services or accounts that only support RC4
+level: medium

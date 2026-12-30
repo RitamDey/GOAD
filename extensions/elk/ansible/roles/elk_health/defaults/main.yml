@@ -1,0 +1,9 @@
+# Event created by files/smoke_events.ps1 for each event log, only the logs in winlogbeat_event_logs are checked
+elk_health_events:
+  Microsoft-Windows-Sysmon/Operational: 1
+  Security: 4688
+  System: 7045
+  Application: 100
+  Windows PowerShell: 400
+  Microsoft-Windows-PowerShell/Operational: 4104
+  Microsoft-Windows-WMI-Activity/Operational: 5858

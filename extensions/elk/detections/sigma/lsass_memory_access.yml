@@ -1,0 +1,32 @@
+title: LSASS Memory Access
+id: 0d0b7f3a-6a6c-4b1e-8f57-2c9f0a4b8d32
+status: experimental
+description: A process opens lsass.exe with the right to read its memory, needed to dump the credentials.
+references:
+    - https://attack.mitre.org/techniques/T1003/001/
+author: GOAD
+date: 2026-12-28
+tags:
+    - attack.credential-access
+    - attack.t1003.001
+logsource:
+    product: windows
+    category: process_access
+detection:
+    selection:
+        TargetImage|endswith: '\lsass.exe'
+        GrantedAccess:
+            - '0x1010'   # mimikatz
+            - '0x1410'
+            - '0x1438'
+            - '0x143a'
+            - '0x1fffff' # procdump, comsvcs.dll
+    filter_windows:
+        SourceImage|startswith:
+            - 'C:\Windows\System32\wbem\WmiPrvSE.exe'
+            - 'C:\ProgramData\Microsoft\Windows Defender\'
+            - 'C:\Program Files\Windows Defender\'
+    condition: selection and not filter_windows
+falsepositives:
+    - Antivirus and monitoring tools
+level: high

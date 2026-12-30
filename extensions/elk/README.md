@@ -24,7 +24,13 @@ instance_id> install_extension elk
 
 ## Access
 
-- kibana : http://{{ip_range}}.50:5601 (no authentication)
+- kibana : https://{{ip_range}}.50:5601
+- user : elastic
+- password : `SuperSecure67!`
+
+## Documentation
+
+- [docs/mkdocs/docs/extensions/elk.md](../../docs/mkdocs/docs/extensions/elk.md)
 
 
 ## Uninstall

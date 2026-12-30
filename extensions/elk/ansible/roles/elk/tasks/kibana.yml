@@ -1,0 +1,93 @@
+- name: Install kibana
+  apt:
+    name: "kibana={{ elk_version }}"
+    state: present
+  notify: restart kibana
+
+- name: Create the kibana certificates folder
+  file:
+    path: "{{ elk_kibana_cert | dirname }}"
+    state: directory
+    owner: root
+    group: kibana
+    mode: "0750"
+
+- name: Create the kibana certificate
+  command:
+    cmd: >-
+      openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj /CN=elk
+      -addext "subjectAltName=IP:{{ ansible_host }},DNS:elk,DNS:localhost"
+      -keyout {{ elk_kibana_cert | splitext | first }}.key -out {{ elk_kibana_cert }}
+    creates: "{{ elk_kibana_cert }}"
+  notify: restart kibana
+
+- name: Allow kibana to read its key
+  file:
+    path: "{{ elk_kibana_cert | splitext | first }}.key"
+    owner: root
+    group: kibana
+    mode: "0640"
+
+- name: Copy the elasticsearch CA for kibana
+  copy:
+    src: "{{ elk_elasticsearch_ca }}"
+    dest: "{{ elk_kibana_cert | dirname }}/elasticsearch-ca.crt"
+    remote_src: yes
+    owner: root
+    group: kibana
+    mode: "0640"
+  notify: restart kibana
+
+- name: Configure kibana
+  blockinfile:
+    path: /etc/kibana/kibana.yml
+    owner: root
+    group: kibana
+    mode: "0640"
+    marker: "# {mark} GOAD"
+    block: |
+      server.host: "0.0.0.0"
+      server.publicBaseUrl: "{{ elk_kibana_url }}"
+      server.ssl.enabled: true
+      server.ssl.certificate: {{ elk_kibana_cert }}
+      server.ssl.key: {{ elk_kibana_cert | splitext | first }}.key
+      elasticsearch.hosts: ["{{ elk_elasticsearch_url }}"]
+      elasticsearch.ssl.certificateAuthorities: ["{{ elk_kibana_cert | dirname }}/elasticsearch-ca.crt"]
+      elasticsearch.username: "kibana_system"
+      elasticsearch.password: "{{ elk_secrets.kibana_system }}"
+      # needed to create detection rules
+      xpack.encryptedSavedObjects.encryptionKey: "{{ elk_secrets.kibana_encryption_key }}"
+      xpack.security.encryptionKey: "{{ elk_secrets.kibana_encryption_key }}"
+      xpack.reporting.encryptionKey: "{{ elk_secrets.kibana_encryption_key }}"
+      telemetry.optIn: false
+  no_log: true
+  notify: restart kibana
+
+- name: Set the kibana heap
+  lineinfile:
+    path: /etc/kibana/node.options
+    regexp: '^#?--max-old-space-size='
+    line: "--max-old-space-size={{ elk_kibana_heap_mb }}"
+  notify: restart kibana
+
+- meta: flush_handlers
+
+- name: Start kibana
+  systemd:
+    name: kibana
+    enabled: yes
+    state: started
+
+- name: Wait for kibana
+  uri:
+    url: "{{ elk_kibana_url }}/api/status"
+    ca_path: "{{ elk_kibana_cert }}"
+    url_username: elastic
+    url_password: "{{ elk_secrets.elastic }}"
+    force_basic_auth: yes
+    status_code: [200, 503]
+  register: elk_kibana_status
+  until: elk_kibana_status.json is defined and elk_kibana_status.json.status.overall.level | default('') == 'available'
+  retries: 60
+  delay: 5
+  no_log: true

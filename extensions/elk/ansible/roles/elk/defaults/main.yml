@@ -1,2 +1,12 @@
-elasticsearch_version: '7.x'
-es_cluster_name: elasticsearch
+# The elk vm only has 4GB of ram for elasticsearch and kibana. Without a limit kibana uses up to 1.9GB and is killed by the
+# system when a lot of events are received.
+elk_elasticsearch_heap: 1g
+elk_kibana_heap_mb: 1024
+
+# A new index is created every day or when the size is reached, and deleted x days after
+elk_retention_rollover_age: 1d
+elk_retention_rollover_size: 5gb
+elk_retention_delete_after: 7d
+
+# sha256 of https://artifacts.elastic.co/GPG-KEY-elasticsearch (fingerprint 4609 5ACC 8548 582C 1A26 99A9 D27D 666C D88E 42B4)
+elk_apt_key_sha256: db52809c5f6b27f9c2bed45cb43e398c659275f3d35305653c6750a0db90f5eb
