@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  AppLocker policy of the telemetry extension, copied from the elastic-edr extension.
+  All the collections are in AuditOnly : nothing is blocked, windows only logs what a real policy would block.
+
+  Exe, Dll, Script : the programs outside of the Windows and Program Files folders are logged, also for the administrators
+  Msi              : the installers outside of the Windows Installer cache are logged
+  Appx             : the packages without a signature are logged
+-->
+<AppLockerPolicy Version="1">
+  <RuleCollection Type="Exe" EnforcementMode="AuditOnly">
+    <FilePathRule Id="{A8DFB7A7-2C0B-4EC3-A2E1-1D9A4F46E101}" Name="Everyone - Windows folder" Description="Audit-only baseline path allow" UserOrGroupSid="S-1-1-0" Action="Allow">
+      <Conditions><FilePathCondition Path="%WINDIR%\*"/></Conditions>
+    </FilePathRule>
+    <FilePathRule Id="{A8DFB7A7-2C0B-4EC3-A2E1-1D9A4F46E102}" Name="Everyone - Program Files" Description="Audit-only baseline path allow" UserOrGroupSid="S-1-1-0" Action="Allow">
+      <Conditions><FilePathCondition Path="%PROGRAMFILES%\*"/></Conditions>
+    </FilePathRule>
+  </RuleCollection>
+{% if applocker_enable_dll_collection | default(false) | bool %}
+  <RuleCollection Type="Dll" EnforcementMode="AuditOnly">
+    <FilePathRule Id="{A8DFB7A7-2C0B-4EC3-A2E1-1D9A4F46F501}" Name="Everyone - Windows DLLs" Description="Audit-only baseline DLL path allow" UserOrGroupSid="S-1-1-0" Action="Allow">
+      <Conditions><FilePathCondition Path="%WINDIR%\*"/></Conditions>
+    </FilePathRule>
+    <FilePathRule Id="{A8DFB7A7-2C0B-4EC3-A2E1-1D9A4F46F502}" Name="Everyone - Program Files DLLs" Description="Audit-only baseline DLL path allow" UserOrGroupSid="S-1-1-0" Action="Allow">
+      <Conditions><FilePathCondition Path="%PROGRAMFILES%\*"/></Conditions>
+    </FilePathRule>
+  </RuleCollection>
+{% endif %}
+  <RuleCollection Type="Msi" EnforcementMode="AuditOnly">
+    <FilePathRule Id="{A8DFB7A7-2C0B-4EC3-A2E1-1D9A4F46E202}" Name="Everyone - Windows Installer directory" Description="Audit-only baseline path allow; staged installers elsewhere are audited" UserOrGroupSid="S-1-1-0" Action="Allow">
+      <Conditions><FilePathCondition Path="%WINDIR%\Installer\*"/></Conditions>
+    </FilePathRule>
+  </RuleCollection>
+  <RuleCollection Type="Script" EnforcementMode="AuditOnly">
+    <FilePathRule Id="{A8DFB7A7-2C0B-4EC3-A2E1-1D9A4F46E301}" Name="Everyone - Windows scripts" Description="Audit-only baseline path allow" UserOrGroupSid="S-1-1-0" Action="Allow">
+      <Conditions><FilePathCondition Path="%WINDIR%\*"/></Conditions>
+    </FilePathRule>
+    <FilePathRule Id="{A8DFB7A7-2C0B-4EC3-A2E1-1D9A4F46E302}" Name="Everyone - Program Files scripts" Description="Audit-only baseline path allow" UserOrGroupSid="S-1-1-0" Action="Allow">
+      <Conditions><FilePathCondition Path="%PROGRAMFILES%\*"/></Conditions>
+    </FilePathRule>
+  </RuleCollection>
+  <RuleCollection Type="Appx" EnforcementMode="AuditOnly">
+    <FilePublisherRule Id="{A8DFB7A7-2C0B-4EC3-A2E1-1D9A4F46E401}" Name="Everyone - signed packaged apps" Description="Default packaged-app publisher allow" UserOrGroupSid="S-1-1-0" Action="Allow">
+      <Conditions>
+        <FilePublisherCondition PublisherName="*" ProductName="*" BinaryName="*">
+          <BinaryVersionRange LowSection="0.0.0.0" HighSection="*"/>
+        </FilePublisherCondition>
+      </Conditions>
+    </FilePublisherRule>
+  </RuleCollection>
+</AppLockerPolicy>

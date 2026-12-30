@@ -1,0 +1,60 @@
+- name: Create the applocker folder
+  ansible.windows.win_file:
+    path: "{{ telemetry_applocker_path }}"
+    state: directory
+
+- name: Copy the applocker policy
+  ansible.windows.win_template:
+    src: applocker-audit.xml.j2
+    dest: "{{ telemetry_applocker_path }}\\applocker-audit.xml"
+
+- name: Enable the applocker event logs
+  ansible.windows.win_powershell:
+    error_action: stop
+    parameters:
+      EventLogs: "{{ telemetry_applocker_event_logs }}"
+    script: |
+      param([string[]]$EventLogs)
+      $Ansible.Changed = $false
+      foreach ($name in $EventLogs) {
+          if ((Get-WinEvent -ListLog $name).IsEnabled) { continue }
+          & wevtutil.exe sl $name /e:true
+          if ($LASTEXITCODE -ne 0) { throw "wevtutil can not enable the event log $name (exit code $LASTEXITCODE)" }
+          $Ansible.Changed = $true
+      }
+
+# Without this service nothing is checked. It is protected : its start mode can not be modified with the usual tools on the
+# recent versions of windows, but the registry can.
+- name: Start the application identity service with windows
+  ansible.windows.win_regedit:
+    path: HKLM:\SYSTEM\CurrentControlSet\Services\AppIDSvc
+    name: Start
+    data: 2
+    type: dword
+
+- name: Start the application identity service
+  ansible.windows.win_powershell:
+    error_action: stop
+    script: |
+      $Ansible.Changed = $false
+      $service = Get-Service -Name AppIDSvc
+      if ($service.Status -ne 'Running') {
+          Start-Service -InputObject $service
+          $service.WaitForStatus('Running', '00:00:30')
+          $Ansible.Changed = $true
+      }
+
+# Windows writes the xml in its own way, so the policy of windows can not be compared with the file. The hash of the policy
+# read after the last installation is saved : if the file and the policy are the same as last time there is nothing to do.
+- name: Apply the applocker policy
+  ansible.windows.win_powershell:
+    error_action: stop
+    parameters:
+      Folder: "{{ telemetry_applocker_path }}"
+    script: "{{ lookup('file', 'apply_policy.ps1') }}"
+  register: telemetry_applocker_policy
+
+- name: Warn if the policy was not replaced
+  debug:
+    msg: "{{ telemetry_applocker_policy.output[0].skipped }}"
+  when: telemetry_applocker_policy.output[0].skipped | default('') != ''

@@ -34,6 +34,7 @@ workspace/*
 todo.md
 next_extensions/
 /extensions/exchange/ansible/iso/resources/iso/*.ISO
+/extensions/telemetry/ansible/roles/telemetry_sysmon/files/Sysmon_*.zip
 docs/site/
 docs/olddocs/
 docs/mkdocs/site/

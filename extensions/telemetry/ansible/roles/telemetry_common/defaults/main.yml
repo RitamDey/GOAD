@@ -1,0 +1,119 @@
+# All the settings of the extension. To change them write the new value in globalsettings.ini, or in a [all:vars] section of
+# extensions/telemetry/inventory (for only some computers : in a section with the name of the group or after the name of the computer).
+
+# What to configure --------------------------------------
+telemetry_windows_sysmon: true
+telemetry_windows_audit: true       # audit policy and powershell logs
+telemetry_windows_applocker: true   # only logs, nothing is blocked
+telemetry_linux_auditd: true
+telemetry_linux_logs: true          # auth.log, syslog, journal and ssh
+# Disabled : auditd already logs the processes, and lx01 only has 1 GB of memory
+telemetry_linux_sysmon: false
+
+# Windows : sysmon ---------------------------------------
+# Sysmon 15.21, the last version for windows server 2016 (used by GOAD). Microsoft only offers the last version to download,
+# this is the copy of the microsoft file saved by archive.org the 2026-06-24. The sha256 is checked before using it.
+# To use another version change the url and the sha256.
+sysmon_zip_url: https://web.archive.org/web/20260624065118id_/https://download.sysinternals.com/files/Sysmon.zip
+sysmon_zip_sha256: 6d48089c7fae14944c82b06767b79ccba3cc26d13218a4227ed28c90f80d0f0e
+# Downloaded only one time on the computer running ansible, used for all the hosts and all the labs
+telemetry_sysmon_zip_cache: "{{ playbook_dir }}/roles/telemetry_sysmon/files/Sysmon_{{ sysmon_zip_sha256[:12] }}.zip"
+# Not the folder used by the elk and elastic-edr extensions (C:\sysmon)
+telemetry_sysmon_path: 'C:\goad-telemetry\sysmon'
+
+# Same names and values as the elastic-edr extension
+# high_signal : event 3 (network) only for the listed processes and ports, broad : all the connections (a lot of events)
+sysmon_network_telemetry: high_signal
+# filtered : event 22 (dns) without the domains of microsoft, cdn and advertising, broad : also log these domains
+sysmon_dns_telemetry: filtered
+
+# Windows : audit policy and powershell ------------------
+# Security event log : the main events created by each subcategory.
+# Contains everything set by the elk, wazuh and elastic-edr extensions, so their own checks still succeed.
+telemetry_audit_policy:
+  # logons and kerberos
+  - { subcategory: Credential Validation, audit_type: [success, failure] }              # 4776 (ntlm)
+  - { subcategory: Kerberos Authentication Service, audit_type: [success, failure] }    # 4768, 4771 (asreproast, password spray)
+  - { subcategory: Kerberos Service Ticket Operations, audit_type: [success, failure] } # 4769, 4770 (kerberoasting)
+  - { subcategory: Logon, audit_type: [success, failure] }                              # 4624, 4625, 4648
+  - { subcategory: Logoff, audit_type: [success, failure] }                             # 4634, 4647
+  - { subcategory: Special Logon, audit_type: [success, failure] }                      # 4672
+  - { subcategory: Account Lockout, audit_type: [success, failure] }                    # 4625
+  - { subcategory: Other Logon/Logoff Events, audit_type: [success, failure] }          # 4778, 4779 (rdp), 4649 (replay), 4800 to 4803
+  - { subcategory: User / Device Claims, audit_type: [success, failure] }               # 4626
+  # accounts and groups
+  - { subcategory: User Account Management, audit_type: [success, failure] }            # 4720 to 4726, 4738, 4740, 4781
+  - { subcategory: Computer Account Management, audit_type: [success, failure] }        # 4741 to 4743 (rbcd, samaccountname)
+  - { subcategory: Security Group Management, audit_type: [success, failure] }          # 4728 to 4737, 4756, 4799
+  - { subcategory: Distribution Group Management, audit_type: [success, failure] }      # 4744 to 4753, 4759 to 4763
+  - { subcategory: Other Account Management Events, audit_type: [success, failure] }    # 4782 (read of a password hash), 4793
+  # active directory, the event is created only if the object has an audit rule (SACL)
+  - { subcategory: Directory Service Access, audit_type: [success, failure] }           # 4662 (dcsync)
+  - { subcategory: Directory Service Changes, audit_type: [success, failure] }          # 5136, 5137 (acl abuse, shadow credentials)
+  # adcs
+  - { subcategory: Certification Services, audit_type: [success, failure] }             # 4886, 4887 (needs the audit filter of the CA)
+  # execution and persistence
+  - { subcategory: Process Creation, audit_type: [success, failure] }                   # 4688
+  - { subcategory: Process Termination, audit_type: [success, failure] }                # 4689
+  - { subcategory: Other Object Access Events, audit_type: [success, failure] }         # 4698 to 4702 (scheduled tasks)
+  - { subcategory: Security System Extension, audit_type: [success, failure] }          # 4697 (new service), 4611, 4614
+  # tampering
+  - { subcategory: Audit Policy Change, audit_type: [success, failure] }                # 4719
+  - { subcategory: Authentication Policy Change, audit_type: [success, failure] }       # 4706, 4713, 4739
+  - { subcategory: Authorization Policy Change, audit_type: [success, failure] }        # 4703 to 4705, 4911
+  - { subcategory: Other Policy Change Events, audit_type: [success, failure] }         # 4714, 5063 to 5070
+  - { subcategory: Security State Change, audit_type: [success, failure] }              # 4608, 4616
+  - { subcategory: System Integrity, audit_type: [success, failure] }                   # 4612, 5038, 5061
+  - { subcategory: Other System Events, audit_type: [success, failure] }                # 5024 to 5037, 6400 to 6409
+
+# The names below are the ones of the elk and wazuh extensions : a value set in the inventory is used by all of them.
+
+# Very verbose, to add if needed :
+#  - { subcategory: Detailed File Share, audit_type: [success, failure] }               # 5145 (smb enumeration, remote pipes)
+#  - { subcategory: File Share, audit_type: [success, failure] }                        # 5140
+#  - { subcategory: Sensitive Privilege Use, audit_type: [success, failure] }           # 4673, 4674
+windows_audit_policy_extra: []
+
+# 4103 : details of the powershell commands
+windows_audit_powershell_module_logging: true
+# 4104 : content of the powershell scripts
+windows_audit_powershell_script_block_logging: true
+# 4105, 4106 : start and stop of each script block, very verbose
+windows_audit_powershell_invocation_logging: false
+
+# Windows : applocker ------------------------------------
+# Same name as the elastic-edr extension. Log the dll too : each dll loaded by each process is checked, very verbose.
+applocker_enable_dll_collection: false
+
+telemetry_applocker_path: 'C:\goad-telemetry\applocker'
+
+# Event 8003, 8006, 8021 and 8024 : "was allowed to run but would have been prevented"
+telemetry_applocker_event_logs:
+  - Microsoft-Windows-AppLocker/EXE and DLL
+  - Microsoft-Windows-AppLocker/MSI and Script
+  - Microsoft-Windows-AppLocker/Packaged app-Execution
+  - Microsoft-Windows-AppLocker/Packaged app-Deployment
+
+# Linux : auditd -----------------------------------------
+# telemetry_linux_auditd/files/neo23x0.rules is an unmodified copy of audit.rules, https://github.com/Neo23x0/auditd (Apache-2.0)
+# commit 6111069472c26c4120002933b67cef9855dfbad5 (2026-05-04), to update it replace the file.
+#
+# auditd uses the first rule that matches an event, and the files are loaded in alphabetical order. zz : after the rules of
+# the wazuh extension (wazuh.rules), because the alerts of wazuh need its own key (audit-wazuh-c).
+telemetry_auditd_rules:
+  - { src: goad.rules, dest: zz-goad-10.rules }
+  - { src: neo23x0.rules, dest: zz-goad-20-neo23x0.rules }
+
+# Size of each log file in MB and number of files kept in /var/log/audit
+telemetry_auditd_max_log_file: 50
+telemetry_auditd_num_logs: 5
+
+# Linux : system logs ------------------------------------
+# Maximum size of the journal in /var/log/journal
+telemetry_journal_max_size: 500M
+# VERBOSE : also log the fingerprint of the ssh key used by each connection
+telemetry_sshd_log_level: VERBOSE
+
+# Linux : sysmon -----------------------------------------
+telemetry_sysmon_linux_repository: "deb [arch=amd64 signed-by=/etc/apt/keyrings/microsoft.asc] https://packages.microsoft.com/ubuntu/{{ ansible_facts.distribution_version }}/prod {{ ansible_facts.distribution_release }} main"
+telemetry_sysmon_linux_config: /opt/goad-telemetry/sysmon.xml

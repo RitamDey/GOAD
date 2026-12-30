@@ -1,0 +1,14 @@
+# Installing sysmon creates its event log again. The log agents already started can stay on the old one until they are
+# restarted. Only the agents already running are restarted, their configuration is not modified.
+- name: restart the log agents
+  ansible.windows.win_powershell:
+    script: |
+      $Ansible.Changed = $false
+      foreach ($name in 'winlogbeat', 'WazuhSvc', 'elastic-agent') {
+          $service = Get-Service -Name $name -ErrorAction SilentlyContinue
+          if ($service -and $service.Status -eq 'Running') {
+              Restart-Service -Name $name -Force -ErrorAction Stop
+              $Ansible.Changed = $true
+              $name
+          }
+      }

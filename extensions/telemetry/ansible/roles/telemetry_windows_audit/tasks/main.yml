@@ -1,0 +1,76 @@
+# Local settings are used, not a GPO : the GPO of the domains are a part of the attack paths of the labs.
+
+- name: Set the advanced audit policy
+  community.windows.win_audit_policy_system:
+    subcategory: "{{ item.subcategory }}"
+    audit_type: "{{ item.audit_type }}"
+  loop: "{{ telemetry_audit_policy + windows_audit_policy_extra }}"
+  loop_control:
+    label: "{{ item.subcategory }}"
+
+- name: Set the options of the audit policy and of powershell
+  ansible.windows.win_regedit:
+    path: "{{ item.path }}"
+    name: "{{ item.name }}"
+    data: "{{ item.data }}"
+    type: "{{ item.type | default('dword') }}"
+  loop:
+    # do not let the old audit categories of a GPO replace the subcategories
+    - path: HKLM:\SYSTEM\CurrentControlSet\Control\Lsa
+      name: SCENoApplyLegacyAuditPolicy
+      data: 1
+    # command line in the event 4688
+    - path: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\Audit
+      name: ProcessCreationIncludeCmdLine_Enabled
+      data: 1
+    - path: HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ModuleLogging
+      name: EnableModuleLogging
+      data: "{{ windows_audit_powershell_module_logging | bool | int }}"
+    - path: HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ModuleLogging\ModuleNames
+      name: "*"
+      data: "*"
+      type: string
+    - path: HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging
+      name: EnableScriptBlockLogging
+      data: "{{ windows_audit_powershell_script_block_logging | bool | int }}"
+    - path: HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging
+      name: EnableScriptBlockInvocationLogging
+      data: "{{ windows_audit_powershell_invocation_logging | bool | int }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+# The events 4662 and 5136 also need an audit rule (SACL) on the objects of the domain. Only read, never modified : the
+# permissions of the objects are a part of the attack paths of the labs.
+- name: Read the audit rules of the domain on the domain controllers
+  ansible.windows.win_powershell:
+    error_action: stop
+    script: |
+      $Ansible.Changed = $false
+      # 4 and 5 : domain controllers
+      if ((Get-CimInstance -ClassName Win32_ComputerSystem).DomainRole -lt 4) { return }
+      $root = [ADSI]("LDAP://" + ([ADSI]'LDAP://RootDSE').defaultNamingContext)
+      $root.psbase.Options.SecurityMasks = [System.DirectoryServices.SecurityMasks]::Sacl
+      $rules = @($root.psbase.ObjectSecurity.GetAuditRules($true, $true, [System.Security.Principal.SecurityIdentifier]) |
+          Where-Object { $_.AuditFlags.HasFlag([System.Security.AccessControl.AuditFlags]::Success) })
+      # DS-Replication-Get-Changes, Get-Changes-All and Get-Changes-In-Filtered-Set
+      $replication = '1131f6aa-9c07-11d1-f79f-00c04fc2dcd2', '1131f6ad-9c07-11d1-f79f-00c04fc2dcd2', '89e95b76-444d-4c62-991a-0facbeda640c'
+      $rights = [System.DirectoryServices.ActiveDirectoryRights]
+      $none = [System.DirectoryServices.ActiveDirectorySecurityInheritance]::None
+      @{
+          dcsync = [bool]($rules | Where-Object { $_.ActiveDirectoryRights.HasFlag($rights::ExtendedRight) -and
+              ("$($_.ObjectType)" -in $replication -or $_.ObjectType -eq [guid]::Empty) })
+          changes = [bool]($rules | Where-Object { $_.ActiveDirectoryRights.HasFlag($rights::WriteProperty) -and $_.InheritanceType -ne $none })
+      }
+  register: telemetry_domain_sacl
+  failed_when: false
+
+- name: Show if the domain has the audit rules
+  debug:
+    msg:
+      - "Audit rules at the root of the domain, needed by some events :"
+      - "4662 (dcsync) : {{ telemetry_sacl.dcsync | default('unknown') }}"
+      - "5136 (modification of an object) : {{ telemetry_sacl.changes | default('unknown') }}"
+      - "If the answer is not True, the event is only created for the objects with their own audit rule"
+  vars:
+    telemetry_sacl: "{{ telemetry_domain_sacl.output | default([], true) | first | default({}) }}"
+  when: inventory_hostname in groups['dc'] | default([])
