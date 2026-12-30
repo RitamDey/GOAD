@@ -1,0 +1,19 @@
+# GOAD telemetry extension, loaded before the rules of Neo23x0/auditd (next file)
+
+# the paths that do not exist on a computer are ignored
+-i
+
+# bpf : only log the loading of the programs. The access to their data (a0 from 1 to 4 : lookup, update, delete, next key) is
+# made hundreds of times by second by sysmon for linux, and can be made by the other security tools.
+-a never,exit -F arch=b64 -S bpf -F a0>=1 -F a0<=4
+
+# Reads of the secrets used to move from linux to the active directory, the next file only logs their modification.
+# The tickets of the users in /tmp/krb5cc_* are not here : auditd does not support * in the paths.
+# keytab of the computer account
+-a always,exit -F path=/etc/krb5.keytab -F perm=r -F key=goad_keytab
+# sssd : ticket of the computer, cached hashes of the domain users, secrets
+-a always,exit -F dir=/var/lib/sss/db -F perm=r -F key=goad_sssd
+-a always,exit -F dir=/var/lib/sss/secrets -F perm=r -F key=goad_sssd
+-a always,exit -F dir=/var/lib/sss/keytabs -F perm=r -F key=goad_sssd
+# hashes of the local users, only by a connected user (sudo and su are logged too)
+-a always,exit -F path=/etc/shadow -F perm=r -F auid>=1000 -F auid!=unset -F key=goad_shadow

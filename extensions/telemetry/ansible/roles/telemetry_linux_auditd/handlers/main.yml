@@ -1,0 +1,3 @@
+# systemd refuses to restart auditd, this signal makes it read its configuration again
+- name: reload auditd
+  command: pkill -HUP -x auditd

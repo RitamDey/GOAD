@@ -1,0 +1,48 @@
+<!-- GOAD telemetry extension : sysmon for linux. The events are in /var/log/syslog and in the journal (identifier : sysmon) -->
+<Sysmon schemaversion="4.81">
+  <EventFiltering>
+    <!-- Event 1 : all the processes -->
+    <RuleGroup name="" groupRelation="or">
+      <ProcessCreate onmatch="exclude"/>
+    </RuleGroup>
+    <!-- Event 3 : all the connections, except on the computer itself -->
+    <RuleGroup name="" groupRelation="or">
+      <NetworkConnect onmatch="exclude">
+        <DestinationIp condition="is">127.0.0.1</DestinationIp>
+        <DestinationIp condition="is">127.0.0.53</DestinationIp>
+      </NetworkConnect>
+    </RuleGroup>
+    <!-- Event 5 : end of the processes, not logged -->
+    <RuleGroup name="" groupRelation="or">
+      <ProcessTerminate onmatch="include"/>
+    </RuleGroup>
+    <!-- Event 9 : direct read of a disk -->
+    <RuleGroup name="" groupRelation="or">
+      <RawAccessRead onmatch="exclude"/>
+    </RuleGroup>
+    <!-- Event 10 : access to the memory of another process -->
+    <RuleGroup name="" groupRelation="or">
+      <ProcessAccess onmatch="exclude"/>
+    </RuleGroup>
+    <!-- Event 11 : files used to stay on the computer, or created in a temporary folder -->
+    <RuleGroup name="" groupRelation="or">
+      <FileCreate onmatch="include">
+        <TargetFilename condition="begin with">/etc/cron</TargetFilename>
+        <TargetFilename condition="begin with">/var/spool/cron/</TargetFilename>
+        <TargetFilename condition="begin with">/etc/systemd/</TargetFilename>
+        <TargetFilename condition="begin with">/etc/init.d/</TargetFilename>
+        <TargetFilename condition="begin with">/etc/profile.d/</TargetFilename>
+        <TargetFilename condition="begin with">/etc/sudoers.d/</TargetFilename>
+        <TargetFilename condition="begin with">/etc/ld.so</TargetFilename>
+        <TargetFilename condition="end with">/authorized_keys</TargetFilename>
+        <TargetFilename condition="begin with">/tmp/</TargetFilename>
+        <TargetFilename condition="begin with">/var/tmp/</TargetFilename>
+        <TargetFilename condition="begin with">/dev/shm/</TargetFilename>
+      </FileCreate>
+    </RuleGroup>
+    <!-- Event 23 : deleted files, not logged -->
+    <RuleGroup name="" groupRelation="or">
+      <FileDelete onmatch="include"/>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

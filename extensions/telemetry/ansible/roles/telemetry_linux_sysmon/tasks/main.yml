@@ -1,0 +1,54 @@
+- name: Check that sysmon for linux exists for this computer
+  assert:
+    that:
+      - ansible_facts.distribution == 'Ubuntu'
+      - ansible_facts.architecture == 'x86_64'
+    fail_msg: "Sysmon for linux is only installed on ubuntu x86_64, set telemetry_linux_sysmon to false for {{ inventory_hostname }}"
+
+- name: Create the folders
+  file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - /etc/apt/keyrings
+    - "{{ telemetry_sysmon_linux_config | dirname }}"
+
+# https://packages.microsoft.com/keys/microsoft.asc, copied from the role because get_url of ansible-core 2.12 does not work on
+# ubuntu 24.04 (python 3.12)
+- name: Copy the key of the microsoft repository
+  copy:
+    src: microsoft.asc
+    dest: /etc/apt/keyrings/microsoft.asc
+    mode: "0644"
+
+- name: Add the microsoft repository
+  apt_repository:
+    repo: "{{ telemetry_sysmon_linux_repository }}"
+    filename: goad-telemetry-microsoft
+    state: present
+
+- name: Install sysmon for linux
+  apt:
+    name: sysmonforlinux
+    state: present
+
+- name: Copy the sysmon configuration
+  copy:
+    src: sysmon.xml
+    dest: "{{ telemetry_sysmon_linux_config }}"
+    mode: "0644"
+  register: telemetry_sysmon_linux_file
+
+- name: Look for the sysmon service
+  stat:
+    path: /etc/systemd/system/sysmon.service
+  register: telemetry_sysmon_linux_service
+
+- name: Start sysmon
+  command: "sysmon -accepteula -i {{ telemetry_sysmon_linux_config }}"
+  when: not telemetry_sysmon_linux_service.stat.exists
+
+- name: Update the configuration of sysmon
+  command: "sysmon -c {{ telemetry_sysmon_linux_config }}"
+  when: telemetry_sysmon_linux_service.stat.exists and telemetry_sysmon_linux_file is changed

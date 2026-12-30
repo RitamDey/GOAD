@@ -1,0 +1,57 @@
+- name: Install auditd
+  apt:
+    name: auditd
+    state: present
+    update_cache: yes
+    cache_valid_time: 86400
+
+- name: Configure the log files of auditd
+  lineinfile:
+    path: /etc/audit/auditd.conf
+    regexp: '^\s*{{ item.name }}\s*='
+    line: "{{ item.name }} = {{ item.value }}"
+  loop:
+    - { name: max_log_file, value: "{{ telemetry_auditd_max_log_file }}" }
+    - { name: num_logs, value: "{{ telemetry_auditd_num_logs }}" }
+    - { name: max_log_file_action, value: ROTATE }
+    # the log agents can read the logs if they are in the adm group
+    - { name: log_group, value: adm }
+  notify: reload auditd
+
+- name: Start auditd
+  service:
+    name: auditd
+    state: started
+    enabled: yes
+
+- name: Copy the audit rules
+  copy:
+    src: "{{ item.src }}"
+    dest: "/etc/audit/rules.d/{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "0640"
+  loop: "{{ telemetry_auditd_rules }}"
+  loop_control:
+    label: "{{ item.dest }}"
+  register: telemetry_auditd_files
+
+- name: Read the state of the audit rules
+  shell: auditctl -s; auditctl -l
+  register: telemetry_auditd_state
+  changed_when: false
+
+- name: Check that the audit rules can be modified
+  assert:
+    that: "'enabled 2' not in telemetry_auditd_state.stdout_lines"
+    fail_msg: "The audit rules of {{ inventory_hostname }} are locked (-e 2 in /etc/audit/rules.d) : remove this option and restart the computer"
+
+- name: Load the audit rules
+  command: augenrules --load
+  when: >-
+    telemetry_auditd_files is changed
+    or 'goad_' not in telemetry_auditd_state.stdout
+    or 'process_creation' not in telemetry_auditd_state.stdout
+
+# now and not at the end of the play : if another task fails the restart would be lost
+- meta: flush_handlers
