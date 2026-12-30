@@ -109,6 +109,12 @@ the ELASTIC-EDR machine.
   and `wazuh` extensions: they provide overlapping monitoring / EDR stacks,
   and `elk` additionally installs Sysmon into the same `c:\sysmon` path. Run
   one or the other, not both.
+- **Install `telemetry` after this extension.** The `telemetry` extension
+  (separate `telemetry` branch until it is merged) replaces the Sysmon version
+  and configuration, the audit policy and the AppLocker policy set here. Launch
+  `provision_extension telemetry` again after each provision of `elastic-edr`:
+  otherwise this extension puts back its AppLocker policy and enables the
+  verbose events 4105/4106 again. There is no uninstall.
 - **Linux-based extensions are not a concern.** `guacamole`, `lx01` and any
   `[linux_domain]` member are never targeted by the agents play, which only
   covers Windows machines in `[domain]`.

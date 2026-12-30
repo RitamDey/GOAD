@@ -20,10 +20,9 @@ instance_id> install_extension wazuh
 
 ## Coexistence note
 
-The `elastic-edr` extension also installs Sysmon on the domain machines,
-into the same `c:\sysmon` path. Do not enable `wazuh` and `elastic-edr` on
-the same instance: the two Sysmon installations would clobber each other's
-configuration and double the endpoint event volume.
+Do not enable `wazuh` and `elastic-edr` on the same instance: they provide
+overlapping monitoring / EDR stacks, and both agents would run on every
+machine. (`wazuh` does not install Sysmon itself.)
 
 
 ## credits
